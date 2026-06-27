@@ -1,5 +1,5 @@
 import React from 'react';
-import { Paper, Title, Button, Text, Stack, Group, Loader, List, ThemeIcon } from '@mantine/core';
+import { Paper, Title, Button, Text, Stack, Group, List } from '@mantine/core';
 import { useAppStore } from '../store/useAppStore';
 // import { IconTruck, IconMapPin } from '@tabler/icons-react'; // Si on avait installé les icones
 
@@ -51,7 +51,7 @@ const Sidebar: React.FC = () => {
           </Paper>
         )}
 
-        {optimalRoute && (
+        {!!optimalRoute && (
            <Stack gap="xs">
              <Title order={5}>Arrêts</Title>
              <List spacing="xs" size="sm" center>

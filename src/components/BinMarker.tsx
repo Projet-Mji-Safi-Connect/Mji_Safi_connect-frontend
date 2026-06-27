@@ -1,7 +1,7 @@
 import React from 'react';
-import { Marker, Popup } from 'react-map-gl';
-import { Poubelle } from '../types';
-import { ActionIcon, Text, Badge, Stack } from '@mantine/core';
+import { Marker, Popup } from 'react-map-gl/mapbox';
+import type { Poubelle } from '../types';
+import { Text, Badge, Stack } from '@mantine/core';
 // On peut utiliser des icones de tabler-icons si installées, ou juste un div coloré.
 // Pour faire simple et joli : un cercle coloré.
 
@@ -26,7 +26,7 @@ const BinMarker: React.FC<BinMarkerProps> = ({ bin, onClick }) => {
         latitude={bin.latitude}
         longitude={bin.longitude}
         anchor="bottom"
-        onClick={(e) => {
+        onClick={(e: { originalEvent: Event }) => {
           e.originalEvent.stopPropagation();
           setShowPopup(true);
           onClick();

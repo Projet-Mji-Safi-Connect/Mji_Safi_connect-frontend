@@ -20,7 +20,19 @@ export interface RouteStats {
   total_duration_s: number;
 }
 
+import type { GeoJSON } from 'geojson';
+
+export interface MapboxTrip {
+  geometry: GeoJSON;
+  distance: number;
+  duration: number;
+}
+
+export interface MapboxOptimizationResult {
+  trips: MapboxTrip[];
+}
+
 export interface OptimizationResponse {
-  optimization_result: any; // Mapbox response
+  optimization_result: MapboxOptimizationResult;
   poubelles_a_collecter: string[];
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import Map, { NavigationControl } from 'react-map-gl';
+import Map, { NavigationControl } from 'react-map-gl/mapbox';
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
 import RouteLayer from './RouteLayer';

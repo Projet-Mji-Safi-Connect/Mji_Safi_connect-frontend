@@ -7,11 +7,12 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      'react-map-gl/mapbox': path.resolve(__dirname, 'node_modules/react-map-gl/dist/mapbox.js'),
       'react-map-gl': path.resolve(__dirname, 'node_modules/react-map-gl/dist/mapbox.js'),
     }
   },
   optimizeDeps: {
-    include: ['react-map-gl'],
+    include: ['react-map-gl', 'react-map-gl/mapbox'],
   },
   server: {
     proxy: {

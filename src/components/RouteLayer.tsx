@@ -1,8 +1,9 @@
 import React from 'react';
-import { Source, Layer } from 'react-map-gl';
+import { Source, Layer } from 'react-map-gl/mapbox';
+import type { GeoJSON } from 'geojson';
 
 interface RouteLayerProps {
-  geojson: any; // GeoJSON.Feature
+  geojson: GeoJSON | null;
 }
 
 const RouteLayer: React.FC<RouteLayerProps> = ({ geojson }) => {

@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import axios from 'axios';
-import { Poubelle, RouteStats } from '../types';
+import type { Poubelle, RouteStats, OptimizationResponse } from '../types';
+import type { GeoJSON } from 'geojson';
 
 interface AppState {
   bins: Poubelle[];
   isLoadingBins: boolean;
   
-  optimalRoute: any | null; // GeoJSON
+  optimalRoute: GeoJSON | null;
   routeStats: RouteStats | null;
   isLoadingRoute: boolean;
   
@@ -36,14 +37,14 @@ export const useAppStore = create<AppState>((set) => ({
   calculateRoute: async () => {
     set({ isLoadingRoute: true });
     try {
-      const response = await axios.get('/api/v1/tournee/optimale');
+      const response = await axios.get<OptimizationResponse>('/api/v1/tournee/optimale');
       // La réponse du backend est: { optimization_result: {...}, poubelles_a_collecter: [...] }
       // Mapbox Optimization API renvoie un objet avec 'trips' qui contient la géométrie.
       // On suppose que le backend renvoie directement le résultat de Mapbox dans 'optimization_result'.
       
       const result = response.data.optimization_result;
       
-      if (result && result.trips && result.trips.length > 0) {
+      if (result?.trips?.length > 0) {
         const trip = result.trips[0];
         set({ 
           optimalRoute: trip.geometry,
