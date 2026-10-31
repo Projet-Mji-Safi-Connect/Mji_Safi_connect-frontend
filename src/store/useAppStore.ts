@@ -1,69 +1,341 @@
 import { create } from 'zustand';
-import axios from 'axios';
-import type { Poubelle, RouteStats, OptimizationResponse } from '../types';
-import type { GeoJSON } from 'geojson';
+import {
+  poubellesApi,
+  tourneesApi,
+  utilisateursApi,
+  mesuresApi,
+} from '../api/client';
+import type {
+  Poubelle,
+  Tournee,
+  Utilisateur,
+  PoubelleCreate,
+  TourneeGenererRequest,
+  TourneeMultiGenererRequest,
+  UtilisateurCreate,
+  UtilisateurUpdate,
+  MesureCreate,
+} from '../types';
 
 interface AppState {
-  bins: Poubelle[];
-  isLoadingBins: boolean;
-  
-  optimalRoute: GeoJSON | null;
-  routeStats: RouteStats | null;
-  isLoadingRoute: boolean;
-  
-  fetchBins: () => Promise<void>;
-  calculateRoute: () => Promise<void>;
+  poubelles: Poubelle[];
+  poubellesACollecter: Poubelle[];
+  tournees: Tournee[];
+  tourneeActive: Tournee | null;
+  chauffeurs: Utilisateur[];
+  selectedPoubelle: Poubelle | null;
+  selectedChauffeur: Utilisateur | null;
+  filtreEtat: 'tous' | 'a_collecter';
+  coordonneesEntreprise: { latitude: number; longitude: number; nom: string } | null;
+
+  isLoadingPoubelles: boolean;
+  isLoadingTournee: boolean;
+  isLoadingChauffeurs: boolean;
+  actionMessage: { type: 'success' | 'error'; text: string } | null;
+
+  fetchPoubelles: () => Promise<void>;
+  actualiserDonnees: () => Promise<number>;
+  fetchTournees: () => Promise<void>;
+  fetchChauffeurs: () => Promise<void>;
+  genererTournee: (options?: TourneeGenererRequest) => Promise<boolean>;
+  genererTourneesMulti: (options: TourneeMultiGenererRequest) => Promise<boolean>;
+  setCoordonneesEntreprise: (coords: { latitude: number; longitude: number; nom: string } | null) => void;
+  assignerTournee: (tourneeId: string, chauffeurId?: string | null) => Promise<boolean>;
+  creerPoubelle: (payload: PoubelleCreate) => Promise<boolean>;
+  creerChauffeur: (payload: UtilisateurCreate) => Promise<boolean>;
+  modifierChauffeur: (id: string, payload: UtilisateurUpdate) => Promise<boolean>;
+  supprimerChauffeur: (id: string) => Promise<boolean>;
+  simulerMesure: (payload: MesureCreate) => Promise<boolean>;
+
+  setSelectedPoubelle: (poubelle: Poubelle | null) => void;
+  setSelectedChauffeur: (chauffeur: Utilisateur | null) => void;
+  setTourneeActive: (tournee: Tournee | null) => void;
+  setFiltreEtat: (filtre: 'tous' | 'a_collecter') => void;
+  clearActionMessage: () => void;
 }
 
-export const useAppStore = create<AppState>((set) => ({
-  bins: [],
-  isLoadingBins: false,
-  optimalRoute: null,
-  routeStats: null,
-  isLoadingRoute: false,
+export const useAppStore = create<AppState>((set, get) => ({
+  poubelles: [],
+  poubellesACollecter: [],
+  tournees: [],
+  tourneeActive: null,
+  chauffeurs: [],
+  selectedPoubelle: null,
+  selectedChauffeur: null,
+  filtreEtat: 'tous',
+  coordonneesEntreprise: null,
 
-  fetchBins: async () => {
-    set({ isLoadingBins: true });
+  isLoadingPoubelles: false,
+  isLoadingTournee: false,
+  isLoadingChauffeurs: false,
+  actionMessage: null,
+
+  fetchPoubelles: async () => {
+    set({ isLoadingPoubelles: true });
     try {
-      const response = await axios.get('/api/v1/poubelles');
-      set({ bins: response.data });
-    } catch (error) {
-      console.error("Failed to fetch bins", error);
-    } finally {
-      set({ isLoadingBins: false });
+      const toutes = await poubellesApi.lister();
+      const pbArray = Array.isArray(toutes) ? toutes : [];
+      const aCollecter = pbArray.filter((p) => p.niveau_remplissage >= (p.seuil_alerte ?? 80));
+      set({
+        poubelles: pbArray,
+        poubellesACollecter: aCollecter,
+        isLoadingPoubelles: false,
+      });
+    } catch (err: any) {
+      console.error('Erreur chargement poubelles:', err);
+      set({ isLoadingPoubelles: false });
     }
   },
 
-  calculateRoute: async () => {
-    set({ isLoadingRoute: true });
+  actualiserDonnees: async () => {
+    const t0 = performance.now();
     try {
-      const response = await axios.get<OptimizationResponse>('/api/v1/tournee/optimale');
-      // La réponse du backend est: { optimization_result: {...}, poubelles_a_collecter: [...] }
-      // Mapbox Optimization API renvoie un objet avec 'trips' qui contient la géométrie.
-      // On suppose que le backend renvoie directement le résultat de Mapbox dans 'optimization_result'.
-      
-      const result = response.data.optimization_result;
-      
-      if (result?.trips?.length > 0) {
-        const trip = result.trips[0];
-        set({ 
-          optimalRoute: trip.geometry,
-          routeStats: {
-            total_distance_m: trip.distance,
-            total_duration_s: trip.duration
-          }
-        });
-      } else {
-          // Pas de route (pas de poubelles pleines ou erreur)
-          set({ optimalRoute: null, routeStats: null });
-          alert("Aucune tournée nécessaire ou impossible de calculer.");
-      }
-      
-    } catch (error) {
-      console.error("Failed to calculate route", error);
-      alert("Erreur lors du calcul de la tournée.");
-    } finally {
-      set({ isLoadingRoute: false });
+      const [toutes, tournees, users] = await Promise.all([
+        poubellesApi.lister(),
+        tourneesApi.lister().catch(() => []),
+        utilisateursApi.lister().catch(() => []),
+      ]);
+
+      const pbArray = Array.isArray(toutes) ? toutes : [];
+      const aCollecter = pbArray.filter((p) => p.niveau_remplissage >= (p.seuil_alerte ?? 80));
+      const tourneesArray = Array.isArray(tournees) ? tournees : [];
+      const usersArray = Array.isArray(users) ? users : [];
+      const chauffeurs = usersArray.filter((u) => u.role === 'chauffeur' && u.actif);
+
+      set({
+        poubelles: pbArray,
+        poubellesACollecter: aCollecter,
+        tournees: tourneesArray,
+        tourneeActive: get().tourneeActive
+          ? tourneesArray.find((t) => t.id === get().tourneeActive?.id) || tourneesArray[0] || null
+          : (tourneesArray[0] || null),
+        chauffeurs,
+      });
+
+      return Math.round(performance.now() - t0);
+    } catch (err: any) {
+      console.error('Erreur actualisation rapide:', err);
+      return Math.round(performance.now() - t0);
     }
-  }
+  },
+
+  fetchTournees: async () => {
+    try {
+      const liste = await tourneesApi.lister();
+      const tourneesArray = Array.isArray(liste) ? liste : [];
+      set({
+        tournees: tourneesArray,
+        tourneeActive: get().tourneeActive || (tourneesArray.length > 0 ? tourneesArray[0] : null),
+      });
+    } catch (err: any) {
+      console.error('Erreur chargement tournées:', err);
+      set({ tournees: [] });
+    }
+  },
+
+  fetchChauffeurs: async () => {
+    set({ isLoadingChauffeurs: true });
+    try {
+      const users = await utilisateursApi.lister();
+      const usersArray = Array.isArray(users) ? users : [];
+      const chauffeurs = usersArray.filter((u) => u.role === 'chauffeur' && u.actif);
+      set({ chauffeurs, isLoadingChauffeurs: false });
+    } catch (err: any) {
+      console.error('Erreur chargement chauffeurs:', err);
+      set({ chauffeurs: [], isLoadingChauffeurs: false });
+    }
+  },
+
+  setCoordonneesEntreprise: (coords) => set({ coordonneesEntreprise: coords }),
+
+  genererTournee: async (options: TourneeGenererRequest = {}) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const nouvelleTournee = await tourneesApi.generer(options);
+
+      set((state) => ({
+        tourneeActive: nouvelleTournee,
+        tournees: [nouvelleTournee, ...state.tournees],
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: `Tournée générée avec succès (${nouvelleTournee.distance_totale ?? 0} km, départ: ${nouvelleTournee.nom_point_depart || 'Siège Entreprise'})`,
+        },
+      }));
+
+      // Rafraîchir les poubelles
+      get().fetchPoubelles();
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la génération de la tournée';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  genererTourneesMulti: async (options: TourneeMultiGenererRequest) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const nouvellesTournees = await tourneesApi.genererMulti(options);
+      set((state) => ({
+        tourneeActive: nouvellesTournees[0] || state.tourneeActive,
+        tournees: [...nouvellesTournees, ...state.tournees],
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: `✅ ${nouvellesTournees.length} tournées générées avec succès (répartition équilibrée multi-chauffeurs sans conflit)`,
+        },
+      }));
+
+      // Rafraîchir les poubelles
+      get().fetchPoubelles();
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la génération multi-véhicules';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  assignerTournee: async (tourneeId: string, chauffeurId?: string | null) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const tourneeMaj = await tourneesApi.assigner(tourneeId, chauffeurId);
+      set((state) => ({
+        tourneeActive: tourneeMaj,
+        tournees: state.tournees.map((t) => (t.id === tourneeId ? tourneeMaj : t)),
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: tourneeMaj.chauffeur
+            ? `Tournée assignée avec succès au chauffeur ${tourneeMaj.chauffeur.nom}.`
+            : 'Affectation du chauffeur réinitialisée.',
+        },
+      }));
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de l\'assignation du chauffeur';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  creerPoubelle: async (payload: PoubelleCreate) => {
+    try {
+      await poubellesApi.creer(payload);
+      set({
+        actionMessage: {
+          type: 'success',
+          text: `Poubelle ${payload.bin_id} enregistrée avec succès.`,
+        },
+      });
+      await get().fetchPoubelles();
+      return true;
+    } catch (err: any) {
+      const detail = err.response?.data?.detail;
+      const text = typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+        ? detail.map((d: any) => d.msg || d).join(', ')
+        : 'Erreur lors de la création de la poubelle';
+      set({ actionMessage: { type: 'error', text } });
+      throw new Error(text);
+    }
+  },
+
+  creerChauffeur: async (payload: UtilisateurCreate) => {
+    try {
+      await utilisateursApi.creer({ ...payload, role: 'chauffeur' });
+      set({
+        actionMessage: {
+          type: 'success',
+          text: `Compte chauffeur ${payload.nom} créé avec succès.`,
+        },
+      });
+      await get().fetchChauffeurs();
+      return true;
+    } catch (err: any) {
+      const detail = err.response?.data?.detail;
+      const text = typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+        ? detail.map((d: any) => d.msg || d).join(', ')
+        : 'Erreur lors de la création du chauffeur';
+      set({ actionMessage: { type: 'error', text } });
+      throw new Error(text);
+    }
+  },
+
+  modifierChauffeur: async (id: string, payload: UtilisateurUpdate) => {
+    try {
+      const maj = await utilisateursApi.modifier(id, payload);
+      set((state) => ({
+        chauffeurs: state.chauffeurs.map((c) => (c.id === id ? maj : c)),
+        selectedChauffeur: state.selectedChauffeur?.id === id ? maj : state.selectedChauffeur,
+        actionMessage: {
+          type: 'success',
+          text: `Fiche de ${maj.nom} mise à jour avec succès.`,
+        },
+      }));
+      await get().fetchChauffeurs();
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la mise à jour du chauffeur';
+      set({ actionMessage: { type: 'error', text: msg } });
+      return false;
+    }
+  },
+
+  supprimerChauffeur: async (id: string) => {
+    try {
+      await utilisateursApi.supprimer(id);
+      set((state) => ({
+        chauffeurs: state.chauffeurs.filter((c) => c.id !== id),
+        selectedChauffeur: state.selectedChauffeur?.id === id ? null : state.selectedChauffeur,
+        actionMessage: {
+          type: 'success',
+          text: 'Chauffeur supprimé avec succès.',
+        },
+      }));
+      await get().fetchChauffeurs();
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la suppression du chauffeur';
+      set({ actionMessage: { type: 'error', text: msg } });
+      return false;
+    }
+  },
+
+  simulerMesure: async (payload: MesureCreate) => {
+    try {
+      await mesuresApi.simuler(payload);
+      set({
+        actionMessage: {
+          type: 'success',
+          text: `Mesure envoyée pour ${payload.bin_id} (${payload.niveau_remplissage}%).`,
+        },
+      });
+      await get().fetchPoubelles();
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || "Erreur lors de l'envoi de la mesure";
+      set({ actionMessage: { type: 'error', text: msg } });
+      return false;
+    }
+  },
+
+  setSelectedPoubelle: (poubelle) => set({ selectedPoubelle: poubelle }),
+  setSelectedChauffeur: (chauffeur) => set({ selectedChauffeur: chauffeur }),
+  setTourneeActive: (tournee) => set({ tourneeActive: tournee }),
+  setFiltreEtat: (filtre) => set({ filtreEtat: filtre }),
+  clearActionMessage: () => set({ actionMessage: null }),
 }));
