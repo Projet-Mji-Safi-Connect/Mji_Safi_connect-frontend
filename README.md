@@ -1,424 +1,312 @@
 # 🗑️ Mji Safi Connect — Frontend
 
-> **Tableau de bord intelligent pour la gestion optimisée des déchets à Goma, RD Congo**
+> **Plateforme IoT & SIG de Gestion Intelligente et d'Optimisation des Déchets Urbains à Goma (Nord-Kivu, RD Congo)**
 
-[![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-7.2-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Mapbox](https://img.shields.io/badge/Mapbox_GL-3.16-000000?logo=mapbox&logoColor=white)](https://www.mapbox.com/)
-[![Mantine](https://img.shields.io/badge/Mantine-8.3-339AF0?logo=mantine&logoColor=white)](https://mantine.dev/)
+[![React](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-7.2-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Mapbox GL](https://img.shields.io/badge/Mapbox_GL-3.16-000000?style=for-the-badge&logo=mapbox&logoColor=white)](https://www.mapbox.com/)
+[![Mantine](https://img.shields.io/badge/Mantine-8.3-339AF0?style=for-the-badge&logo=mantine&logoColor=white)](https://mantine.dev/)
+[![Zustand](https://img.shields.io/badge/Zustand-5.0-orange?style=for-the-badge)](https://github.com/pmndrs/zustand)
+[![Axios](https://img.shields.io/badge/Axios-1.13-5A29E4?style=for-the-badge&logo=axios&logoColor=white)](https://axios-http.com/)
 
 ---
 
 ## 📋 Table des matières
 
-- [Présentation du projet](#-présentation-du-projet)
-- [Fonctionnalités](#-fonctionnalités)
-- [Architecture technique](#-architecture-technique)
-- [Stack technologique](#-stack-technologique)
-- [Structure du projet](#-structure-du-projet)
-- [Prérequis](#-prérequis)
-- [Installation & Démarrage](#-installation--démarrage)
-- [Configuration](#-configuration)
-- [Endpoints API Backend](#-endpoints-api-backend)
-- [Composants principaux](#-composants-principaux)
-- [Gestion de l'état (Zustand)](#-gestion-de-létat-zustand)
-- [Scripts disponibles](#-scripts-disponibles)
-- [Contribution](#-contribution)
-- [Licence](#-licence)
+1. [🌍 Vision & Contexte du Projet](#-vision--contexte-du-projet)
+2. [✨ Écosystème & Fonctionnalités Clés](#-écosystème--fonctionnalités-clés)
+   - [🖥️ 1. Tableau de Bord d'Administration & Supervision (`/`)](#1-tableau-de-bord-dadministration--supervision-)
+   - [🚚 2. Application Mobile Chauffeur Terrain (`/chauffeur`)](#2-application-mobile-chauffeur-terrain-chauffeur)
+   - [📱 3. Portail Public Citoyen via QR Code (`/bac/:code`)](#3-portail-public-citoyen-via-qr-code-baccode)
+3. [🏗️ Architecture Technique](#-architecture-technique)
+4. [🛠️ Stack Technologique](#-stack-technologique)
+5. [📁 Structure Détaillée du Projet](#-structure-détaillée-du-projet)
+6. [🔌 Intégration API & Modèle de Données](#-intégration-api--modèle-de-données)
+7. [⚙️ Configuration & Variables d'Environnement](#-configuration--variables-denvironnement)
+8. [🚀 Installation & Démarrage Rapide](#-installation--démarrage-rapide)
+9. [🧪 Qualité du Code & Compilation](#-qualité-du-code--compilation)
+10. [👥 Auteur & Cadre Académique](#-auteur--cadre-académique)
 
 ---
 
-## 🌍 Présentation du projet
+## 🌍 Vision & Contexte du Projet
 
-**Mji Safi Connect** (« Ville Propre Connectée » en Swahili) est un système IoT complet de gestion intelligente des déchets urbains, déployé dans la ville de **Goma** (Nord-Kivu, RD Congo).
+Dans les agglomérations à forte densité comme la ville de **Goma** (RDC), la collecte traditionnelle des déchets fait face à des défis majeurs : ramassage à l'aveugle de bacs à moitié vides, débordement anarchique de poubelles provoquant des risques sanitaires, surconsommation de carburant des camions de collecte et manque de traçabilité.
 
-Ce dépôt contient le **frontend** de l'application — un tableau de bord cartographique en temps réel qui permet aux opérateurs municipaux et aux gestionnaires de collecte de :
-
-- 📍 **Visualiser** l'état de remplissage de toutes les poubelles connectées sur une carte interactive
-- 🔴 **Identifier** les urgences (poubelles pleines, batteries faibles des capteurs)
-- 🚛 **Calculer** l'itinéraire de collecte optimal grâce à l'API Mapbox Optimization
-- 📊 **Consulter** les métriques de performance (distance totale, durée estimée)
-
-L'objectif est de **réduire la consommation de carburant**, **optimiser le temps de collecte** et **améliorer la salubrité** de la ville en évitant les débordements de poubelles.
+**Mji Safi Connect** (« *Ville Propre Connectée* » en Swahili) apporte une solution concrète combinant **l'Internet des Objets (IoT)**, les **Systèmes d'Information Géographique (SIG)** et les **algorithmes d'optimisation opérationnelle** :
+- 📡 **Télémétrie en temps réel** : surveillance constante du niveau de remplissage, de la tension de batterie et de la position GPS des bacs.
+- 🚛 **Optimisation des tournées** : génération dynamique d'itinéraires de collecte pour les poubelles critiques ($\ge 80\%$) via le moteur de routage Mapbox, réduisant drastiquement le kilométrage et le temps de trajet.
+- 🚨 **Sécurité & Télésurveillance anti-vol** : géofencing automatique détectant tout déplacement suspect ou acte de vandalisme d'un bac hors de sa zone assignée.
+- 👥 **Inclusion citoyenne** : plaques signalétiques découpées au laser avec QR Code pour permettre aux habitants de consulter l'état d'un bac et de signaler tout problème.
 
 ---
 
-## ✨ Fonctionnalités
+## ✨ Écosystème & Fonctionnalités Clés
 
-| Fonctionnalité | Description |
-|---|---|
-| 🗺️ **Carte interactive** | Carte Mapbox centrée sur Goma avec contrôles de navigation (zoom, rotation) |
-| 📍 **Marqueurs dynamiques** | Chaque poubelle est représentée par un marqueur coloré selon son taux de remplissage (🟢 < 50%, 🟠 50-80%, 🔴 > 80%) |
-| 💬 **Popups d'information** | Clic sur un marqueur pour voir : nom, remplissage (%), batterie (V), ID capteur |
-| 🔄 **Mise à jour en temps réel** | Polling automatique toutes les 30 secondes pour rafraîchir les données des capteurs |
-| 🚛 **Calcul de tournée optimale** | Algorithme d'optimisation pour déterminer le meilleur itinéraire de collecte |
-| 📏 **Statistiques de tournée** | Affichage de la distance totale (km) et de la durée estimée (h/min) |
-| 🛣️ **Tracé de route** | Visualisation de l'itinéraire optimal directement sur la carte (ligne bleue) |
-| 📱 **Interface responsive** | Layout adaptatif avec panneau latéral et carte plein écran |
+L'application frontend intègre trois interfaces complémentaires adaptées aux différents acteurs de la chaîne de gestion :
+
+### 1. Tableau de Bord d'Administration & Supervision (`/`)
+*Réservé aux régulateurs municipaux et gestionnaires de collecte (authentification JWT).*
+- **Cartographie interactive Mapbox GL** :
+  - Centrage dynamique sur la ville de Goma avec affichage des limites communales (Karisimbi, Goma).
+  - Marqueurs interactifs stylisés (`BinMarker`) avec code couleur instantané :
+    - 🟢 **Vert** : Remplissage normal ($< 50\%$)
+    - 🟠 **Orange** : Vigilance ($50\% - 79\%$)
+    - 🔴 **Rouge clignotant** : Seuil critique ($\ge 80\%$), collecte requise d'urgence.
+  - Tracé dynamique de la tournée optimale en GeoJSON (`RouteLayer`) avec points d'arrêt numérotés et marqueur du dépôt de départ.
+- **Panneau latéral de contrôle multi-onglets** :
+  - **Onglet Poubelles** : recherche textuelle instantanée, filtrage par statut de remplissage, centrage sur la carte, génération de QR Code laser, déclenchement de déplacement ou simulation de capteur.
+  - **Onglet Tournées** : calcul automatique d'itinéraire optimal avec sélection du point de départ (siège de l'entreprise ou GPS de l'opérateur), estimation précise de la distance (km) et de la durée (min), assignation d'un chauffeur et accès direct au débriefing.
+  - **Onglet Chauffeurs** : gestion de la flotte de conducteurs, statuts en temps réel (*Disponible*, *En tournée*, *En pause*), appel téléphonique direct, assignation de véhicule et historique des performances.
+  - **Onglet Sécurité** : journal d'alertes en direct pour tout bac subissant un déplacement anormal (delta GPS), avec bouton d'acquittement et de résolution immédiate.
+- **En-tête de pilotage (`Header`)** : compteurs synthétiques (bacs totaux, critiques, actifs), boutons d'action rapide (+ Poubelle, + Chauffeur, Simuler mesure, Basculer filtres, Rafraîchissement forcé) et menu profil avec déconnexion.
+
+### 2. Application Mobile Chauffeur Terrain (`/chauffeur`)
+*Conçue spécifiquement pour les terminaux mobiles et tablettes des conducteurs de camions.*
+- Interface tactile épurée adaptée aux environnements de conduite.
+- Localisation GPS en direct du véhicule sur le réseau routier de Goma.
+- Feuille de route ordonnée étape par étape avec nom des rues, quartiers et volume à collecter.
+- Bouton d'action à grand contraste **« Valider le ramassage »** vidant virtuellement le bac et réinitialisant son taux à $0\%$.
+- Synchronisation ascendante automatique toutes les 4 secondes vers le poste de commande.
+
+### 3. Portail Public Citoyen via QR Code (`/bac/:code`)
+*Accessible à tout citoyen scannant le QR Code gravé sur un bac dans la ville.*
+- Visualisation instantanée de l'état du bac (nom, quartier, niveau de remplissage actuel).
+- Formulaire d'alerte citoyenne (bac endommagé, déchets aux abords, odeurs anormales).
+- Fiches éducatives et sensibilisation au tri sélectif et aux gestes écocitoyens.
 
 ---
 
-## 🏗️ Architecture technique
+## 🏗️ Architecture Technique
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (Ce dépôt)                      │
-│                                                                  │
-│  ┌──────────┐    ┌──────────────┐    ┌────────────────────────┐ │
-│  │ Sidebar  │    │  MapContainer │    │   Zustand Store        │ │
-│  │ (Contrôle│◄──►│  (Carte)     │◄──►│   (État global)        │ │
-│  │  & Stats)│    │              │    │   - bins[]              │ │
-│  └──────────┘    │  ┌─────────┐ │    │   - optimalRoute       │ │
-│                  │  │BinMarker│ │    │   - routeStats          │ │
-│                  │  └─────────┘ │    │   - isLoading...        │ │
-│                  │  ┌─────────┐ │    └───────────┬────────────┘ │
-│                  │  │RouteLayer│ │                │              │
-│                  │  └─────────┘ │                │              │
-│                  └──────────────┘                │              │
-│                                                  │ axios        │
-└──────────────────────────────────────────────────┼──────────────┘
-                                                   │
-                                    ┌──────────────▼──────────────┐
-                                    │     BACKEND API (FastAPI)    │
-                                    │  /api/v1/poubelles           │
-                                    │  /api/v1/tournee/optimale    │
-                                    │  Port: 8000                  │
-                                    └──────────────┬──────────────┘
-                                                   │
-                                    ┌──────────────▼──────────────┐
-                                    │     Base de données +        │
-                                    │     Capteurs IoT (Hardware)  │
-                                    └─────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            FRONTEND REACT 19 (SPA)                          │
+│                                                                             │
+│  ┌─────────────────────────┐  ┌──────────────────────────────────────────┐  │
+│  │   Pages & Routing       │  │             Layout & Composants          │  │
+│  │   • Admin Dashboard (/) │  │  • Header (KPIs, Actions Rapides)        │  │
+│  │   • Mobile (/chauffeur) │  │  • Sidebar (Bacs, Tournées, Flotte, GPS) │  │
+│  │   • Public (/bac/:code) │  │  • MapContainer (Mapbox GL + GeoJSON)    │  │
+│  │   • Auth (/login)       │  │  • Modales (Ajout, Débrief, QR Laser)    │  │
+│  └────────────┬────────────┘  └────────────────────┬─────────────────────┘  │
+│               │                                    │                        │
+│               ▼                                    ▼                        │
+│  ┌───────────────────────────────────────────────────────────────────────┐  │
+│  │                   Gestion d'État Global (Zustand)                     │  │
+│  │   • useAppStore   : Bacs, Tournées, Chauffeurs, Alertes, Filtres      │  │
+│  │   • useAuthStore  : JWT Token, Rôles, Session, Persistance locale     │  │
+│  └───────────────────────────────────┬───────────────────────────────────┘  │
+│                                      │                                      │
+│                                      ▼                                      │
+│  ┌───────────────────────────────────────────────────────────────────────┐  │
+│  │                     Couche Réseau & API (Axios)                       │  │
+│  │   • Intercepteurs JWT automatiques (Bearer Auth)                      │  │
+│  │   • Gestion d'erreurs normalisée & Redirection 401                    │  │
+│  │   • Modules dédiés : auth, poubelles, tournees, chauffeurs, securite  │  │
+│  └───────────────────────────────────┬───────────────────────────────────┘  │
+└──────────────────────────────────────┼──────────────────────────────────────┘
+                                       │ HTTP / REST (Vite Reverse Proxy)
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                       BACKEND REST API (FastAPI / Python)                   │
+│   • /api/v1/poubelles        • /api/v1/tournees       • /api/v1/chauffeurs  │
+│   • /api/v1/securite/alertes • /api/v1/auth           • /api/v1/citoyen     │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🛠️ Stack technologique
+## 🛠️ Stack Technologique
 
-| Technologie | Version | Rôle |
+| Outil / Bibliothèque | Version | Rôle & Justification Technique |
 |---|---|---|
-| **React** | 19.2 | Framework UI — rendu déclaratif des composants |
-| **TypeScript** | 5.9 | Typage statique pour une meilleure maintenabilité |
-| **Vite** | 7.2 | Bundler ultra-rapide avec HMR (Hot Module Replacement) |
-| **Mapbox GL JS** | 3.16 | Moteur de rendu cartographique WebGL |
-| **react-map-gl** | 8.1 | Wrapper React pour Mapbox GL JS |
-| **Mantine** | 8.3 | Bibliothèque de composants UI (boutons, popups, layout) |
-| **Zustand** | 5.0 | Gestion d'état global légère et performante |
-| **Axios** | 1.13 | Client HTTP pour les appels API |
-| **PostCSS** | 8.5 | Post-processeur CSS (avec preset Mantine) |
-| **ESLint** | 9.39 | Linter pour la qualité du code |
+| **React** | `19.2` | Rendu déclaratif ultra-performant et gestion moderne du cycle de vie |
+| **TypeScript** | `5.9` | Typage strict de bout en bout pour garantir la robustesse du code |
+| **Vite** | `7.2` | Environnement de développement rapide et bundler de production optimisé |
+| **Mapbox GL JS** | `3.16` | Moteur SIG WebGL pour le rendu fluide de la cartographie haute définition |
+| **react-map-gl** | `8.1` | Intégration déclarative et réactive de Mapbox dans l'écosystème React |
+| **Mantine Core** | `8.3` | Système de composants UI complet, accessible et hautement personnalisable |
+| **Mantine Hooks** | `8.3` | Utilitaires réactifs (debounce, media queries, local storage, etc.) |
+| **Tabler Icons** | `3.49` | Jeu d'icônes vectorielles moderne et homogène |
+| **Zustand** | `5.0` | Store d'état global léger, performant et sans boilerplate inutile |
+| **Axios** | `1.13` | Client HTTP robuste avec intercepteurs de requêtes et de réponses |
+| **PostCSS** | `8.5` | Pipeline de traitement CSS compatible avec le système de thèmes Mantine |
+| **ESLint** | `9.39` | Analyse statique et respect strict des règles de qualité de code React |
 
 ---
 
-## 📁 Structure du projet
+## 📁 Structure Détaillée du Projet
 
 ```
-Mji_Safi_Connect-frontend/
-├── public/
-│   └── vite.svg                    # Favicon
+Mji_Safi_connect-frontend/
+├── public/                          # Fichiers statiques servis à la racine
+│   └── vite.svg                     # Favicon
 ├── src/
-│   ├── assets/                     # Ressources statiques (images, icônes)
-│   ├── components/
-│   │   ├── MapContainer.tsx        # 🗺️  Composant principal — carte Mapbox
-│   │   ├── BinMarker.tsx           # 📍  Marqueur de poubelle (coloré + popup)
-│   │   ├── RouteLayer.tsx          # 🛣️  Couche GeoJSON pour l'itinéraire
-│   │   └── Sidebar.tsx             # 📊  Panneau latéral (bouton + stats)
+│   ├── api/                         # Couche de communication API Backend
+│   │   └── client.ts                # Client Axios unifié (auth, poubelles, tournées, chauffeurs...)
+│   ├── assets/                      # Ressources graphiques et illustrations
+│   │   └── react.svg
+│   ├── components/                  # Composants visuels modulaires
+│   │   ├── layout/                  # Composants structurants de mise en page
+│   │   │   ├── Header.tsx           # Barre supérieure avec KPI, actions rapides et compte
+│   │   │   └── Sidebar.tsx          # Volet latéral 4 onglets (Bacs, Tournées, Flotte, Alertes)
+│   │   ├── modals/                  # Modales contextuelles d'interaction
+│   │   │   ├── ModalAjoutChauffeur.tsx     # Enregistrement d'un conducteur
+│   │   │   ├── ModalAjoutPoubelle.tsx      # Enregistrement d'un nouveau bac
+│   │   │   ├── ModalChangerMotDePasse.tsx  # Mise à jour des identifiants
+│   │   │   ├── ModalDebriefingTournee.tsx  # Synthèse post-collecte
+│   │   │   ├── ModalDemenagement.tsx       # Déplacement géographique d'un bac
+│   │   │   ├── ModalDetailChauffeur.tsx    # Profil & métriques chauffeur
+│   │   │   ├── ModalPlaqueLaser.tsx        # Gabarit laser et QR Code à imprimer
+│   │   │   └── ModalSimulationMesure.tsx   # Injection de télémétrie de test
+│   │   ├── BinMarker.tsx            # Marqueur interactif de poubelle avec popup détaillée
+│   │   ├── ErrorBoundary.tsx        # Gestion gracieuse des erreurs d'exécution React
+│   │   ├── MapContainer.tsx         # Conteneur cartographique Mapbox GL
+│   │   └── RouteLayer.tsx           # Couche GeoJSON du tracé de collecte
+│   ├── data/
+│   │   └── gomaBoundary.ts          # Polygone GeoJSON des frontières de la ville de Goma
 │   ├── hooks/
-│   │   └── useBins.ts              # 🔄  Hook de chargement des poubelles (polling)
-│   ├── store/
-│   │   └── useAppStore.ts          # 🏪  Store Zustand — état global de l'app
-│   ├── App.tsx                     # 🏠  Layout principal (AppShell Mantine)
-│   ├── App.css                     # 🎨  Styles spécifiques à App
-│   ├── index.css                   # 🎨  Styles globaux (reset)
-│   ├── main.tsx                    # 🚀  Point d'entrée React (MantineProvider)
-│   └── types.ts                    # 📝  Interfaces TypeScript (Poubelle, Lecture, etc.)
-├── .env                            # 🔑  Variables d'environnement (Token Mapbox)
-├── .gitignore                      # 🚫  Fichiers ignorés par Git
-├── eslint.config.js                # 🔍  Configuration ESLint
-├── index.html                      # 📄  Page HTML racine (point d'entrée Vite)
-├── package.json                    # 📦  Dépendances et scripts npm
-├── postcss.config.cjs              # 🎨  Configuration PostCSS (Mantine)
-├── tsconfig.json                   # ⚙️  Configuration TypeScript (racine)
-├── tsconfig.app.json               # ⚙️  Configuration TypeScript (app)
-├── tsconfig.node.json              # ⚙️  Configuration TypeScript (node/vite)
-├── vite.config.ts                  # ⚡  Configuration Vite (proxy API, alias)
-└── Guide_frontend.md               # 📖  Guide de spécifications techniques
+│   │   └── useBins.ts               # Hook de synchronisation et de cycle de vie des bacs
+│   ├── pages/                       # Vues applicatives principales
+│   │   ├── ChauffeurMobilePage.tsx  # Interface mobile dédiée aux chauffeurs terrain
+│   │   ├── LoginPage.tsx            # Écran de connexion sécurisé pour l'administration
+│   │   └── PortailCitoyenPage.tsx   # Portail d'information et d'alerte citoyenne
+│   ├── store/                       # Stores de gestion d'état Zustand
+│   │   ├── useAppStore.ts           # État métier (bacs, tournées, flotte, alertes, filtres)
+│   │   └── useAuthStore.ts          # État d'authentification (tokens JWT, utilisateur connecté)
+│   ├── types/
+│   │   └── index.ts                 # Contrats d'interfaces TypeScript stricts
+│   ├── App.css                      # Feuilles de style applicatives
+│   ├── App.tsx                      # Routeur principal & assemblage de l'application
+│   ├── index.css                    # Styles globaux et normalisation CSS
+│   ├── main.tsx                     # Point d'entrée React (MantineProvider, Notifications)
+│   └── types.ts                     # Réexport centralisé des types
+├── .env                             # Variables d'environnement locales (non versionnées)
+├── .env.example                     # Modèle de variables d'environnement
+├── .gitignore                       # Fichiers et dossiers exclus du suivi Git
+├── eslint.config.js                 # Configuration moderne ESLint v9 (Flat Config)
+├── index.html                       # Document HTML racine pour Vite
+├── package.json                     # Dépendances npm et scripts du projet
+├── postcss.config.cjs               # Configuration PostCSS Mantine
+├── tsconfig.app.json                # Paramètres du compilateur TypeScript pour l'app
+├── tsconfig.json                    # Configuration TypeScript globale
+├── tsconfig.node.json               # Paramètres TypeScript pour les scripts Node/Vite
+└── vite.config.ts                   # Configuration de compilation Vite et reverse proxy API
 ```
 
 ---
 
-## 📋 Prérequis
+## 🔌 Intégration API & Modèle de Données
 
-Avant de commencer, assurez-vous d'avoir installé :
+Toutes les requêtes vers `/api/*` sont automatiquement redirigées par le proxy Vite vers l'instance FastAPI (`http://127.0.0.1:8000`).
 
-- **Node.js** >= 18.x — [Télécharger ici](https://nodejs.org/)
-- **npm** >= 9.x (inclus avec Node.js)
-- **Git** — [Télécharger ici](https://git-scm.com/)
-- Un **token Mapbox** — [Créer un compte gratuit](https://account.mapbox.com/auth/signup/)
-- Le **backend Mji Safi Connect** en cours d'exécution sur `http://127.0.0.1:8000`
+### Principaux services API exposés (`src/api/client.ts`) :
+
+- **`authApi`** :
+  - `login(credentials)` : Authentification par token Bearer.
+  - `profil()` : Récupération des informations de l'opérateur connecté.
+  - `changerMotDePasse(payload)` : Modification sécurisée du mot de passe.
+- **`poubellesApi`** :
+  - `lister()` : Liste complète des poubelles et de leur dernière télémétrie.
+  - `creer(data)` : Création et géolocalisation d'un nouveau bac.
+  - `demenager(id, coords)` : Mise à jour des coordonnées officielles.
+  - `simulerMesure(id, lecture)` : Injection d'une lecture IoT simulée (taux, batterie, inclinaison).
+- **`tourneesApi`** :
+  - `lister()` : Historique des tournées de ramassage.
+  - `genererOptimale(params)` : Calcul d'itinéraire d'optimisation TSP/VRP.
+  - `debriefing(id)` : Clôture et rapport statistique d'une tournée.
+  - `assignerChauffeur(id, chauffeurId)` : Affectation d'un camion/conducteur.
+- **`chauffeursApi`** :
+  - `lister()`, `creer()`, `supprimer()`, `majStatut()`.
+- **`securiteApi`** :
+  - `alertesActives()` : Flux d'incidents de vol ou déplacement suspect.
+  - `resoudreAlerte(id, note)` : Traitement et acquittement de l'incident.
+- **`citoyenApi`** :
+  - `consulterBac(code)` : Données publiques d'un bac pour les citoyens.
 
 ---
 
-## 🚀 Installation & Démarrage
+## ⚙️ Configuration & Variables d'Environnement
 
-### 1. Cloner le dépôt
+Créez un fichier `.env` à la racine du projet avec votre clé Mapbox :
 
+```env
+# Token d'accès public Mapbox GL
+VITE_MAPBOX_TOKEN=pk.eyJ1Ijoixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# URL du backend API (optionnel si proxy Vite actif)
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+> [!TIP]
+> Vous pouvez obtenir un jeton d'accès public gratuitement sur [mapbox.com](https://account.mapbox.com/access-tokens/).
+
+---
+
+## 🚀 Installation & Démarrage Rapide
+
+### 1. Prérequis
+- **Node.js** version 18.x ou supérieure
+- Gestionnaire de paquets **npm**, **pnpm** ou **yarn**
+- Dépôt backend **Mji Safi Connect Backend** actif sur le port `8000`
+
+### 2. Cloner et installer
 ```bash
+# Cloner le dépôt
 git clone https://github.com/Projet-Mji-Safi-Connect/Mji_Safi_connect-frontend.git
+
+# Accéder au dossier
 cd Mji_Safi_connect-frontend
-```
 
-### 2. Installer les dépendances
-
-```bash
+# Installer les dépendances
 npm install
 ```
 
-### 3. Configurer les variables d'environnement
-
-Créez un fichier `.env` à la racine du projet :
-
-```env
-VITE_MAPBOX_TOKEN=pk.eyJ1Ijoixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
-
-> ⚠️ **Important** : Remplacez la valeur par votre vrai token Mapbox. Vous pouvez l'obtenir gratuitement sur [mapbox.com](https://account.mapbox.com/access-tokens/).
-
-### 4. Démarrer le serveur de développement
-
+### 3. Lancer en mode développement
 ```bash
 npm run dev
 ```
+L'application démarre immédiatement sur **http://localhost:5173**.
 
-L'application sera accessible sur **http://localhost:5173** (port par défaut de Vite).
-
-### 5. (Optionnel) Démarrer le backend
-
-Le frontend nécessite le **backend API** pour fonctionner pleinement. Les requêtes vers `/api/*` sont automatiquement redirigées vers `http://127.0.0.1:8000` grâce au proxy Vite configuré dans `vite.config.ts`.
-
-Consultez le dépôt du backend pour les instructions de démarrage.
+### 4. Accès aux différentes interfaces en local
+- **Tableau de bord Admin** : `http://localhost:5173/`
+- **Application Chauffeur** : `http://localhost:5173/chauffeur`
+- **Portail Citoyen (Exemple)** : `http://localhost:5173/bac/BAC-001`
 
 ---
 
-## ⚙️ Configuration
+## 🧪 Qualité du Code & Compilation
 
-### Variables d'environnement
+Le projet suit des standards stricts de développement :
 
-| Variable | Description | Obligatoire |
-|---|---|---|
-| `VITE_MAPBOX_TOKEN` | Token d'accès Mapbox pour le rendu cartographique | ✅ Oui |
+```bash
+# Vérification du typage statique TypeScript
+npx tsc -b
 
-### Proxy API (vite.config.ts)
+# Linter ESLint (analyse des composants et hooks)
+npm run lint
 
-Le serveur de développement Vite est configuré pour rediriger toutes les requêtes `/api/*` vers le backend :
+# Compilation pour mise en production
+npm run build
 
-```typescript
-server: {
-  proxy: {
-    "/api": {
-      target: "http://127.0.0.1:8000",
-      changeOrigin: true,
-    },
-  },
-},
+# Prévisualisation locale du bundle de production
+npm run preview
 ```
 
-Pour changer l'URL du backend, modifiez la valeur de `target` dans `vite.config.ts`.
+Le bundle généré dans `dist/` est optimisé pour un chargement rapide (code-splitting, compression gzip, minification CSS/JS).
 
 ---
 
-## 🔌 Endpoints API Backend
+## 👥 Auteur & Cadre Académique
 
-Le frontend communique avec le backend via deux endpoints principaux :
-
-### `GET /api/v1/poubelles`
-
-Récupère la liste de toutes les poubelles avec leurs dernières lectures capteur.
-
-**Réponse attendue :**
-```json
-[
-  {
-    "id": 1,
-    "nom": "ULPGL",
-    "device_id": "sensor-001",
-    "latitude": -1.6585,
-    "longitude": 29.2205,
-    "last_lecture": {
-      "id": 10,
-      "remplissage_pct": 85,
-      "batterie_V": 4.1,
-      "timestamp": "2026-04-11T10:00:00Z",
-      "poubelle_id": 1
-    }
-  }
-]
-```
-
-### `GET /api/v1/tournee/optimale`
-
-Calcule l'itinéraire de collecte optimal pour les poubelles nécessitant un ramassage.
-
-**Réponse attendue :**
-```json
-{
-  "optimization_result": {
-    "trips": [
-      {
-        "geometry": { "type": "LineString", "coordinates": [...] },
-        "distance": 15200,
-        "duration": 5400
-      }
-    ]
-  },
-  "poubelles_a_collecter": ["ULPGL", "Marché Central", "Birere"]
-}
-```
-
----
-
-## 🧩 Composants principaux
-
-### `MapContainer.tsx` — Carte interactive
-
-Le composant central de l'application. Il :
-- Initialise la carte Mapbox centrée sur **Goma** (lat: -1.6585, lng: 29.2205)
-- Charge les données des poubelles via le hook `useBins()`
-- Affiche un marqueur (`BinMarker`) pour chaque poubelle
-- Dessine l'itinéraire optimal si disponible (`RouteLayer`)
-- Gère l'absence de token Mapbox avec un message d'avertissement
-
-### `BinMarker.tsx` — Marqueur de poubelle
-
-Représente visuellement une poubelle sur la carte :
-- **Couleur dynamique** selon le remplissage :
-  - 🟢 **Vert** : < 50% (vide)
-  - 🟠 **Orange** : 50-80% (à surveiller)
-  - 🔴 **Rouge** : > 80% (critique, collecte nécessaire)
-- **Popup au clic** : affiche le nom, le % de remplissage, la tension batterie et l'ID du capteur
-
-### `RouteLayer.tsx` — Couche de route
-
-Dessine l'itinéraire de collecte sur la carte :
-- Utilise les composants `<Source>` et `<Layer>` de react-map-gl
-- Ligne bleue épaisse (`#3b82f6`, largeur 5px) avec coins arrondis
-- S'affiche uniquement quand une route optimale a été calculée
-
-### `Sidebar.tsx` — Panneau de contrôle
-
-Le centre de commande de l'opérateur :
-- **Bouton "Calculer Tournée Optimale"** : lance l'appel API avec indicateur de chargement
-- **Statistiques** : distance totale (km), durée estimée (h/min) — affichées après calcul
-- **Liste des arrêts** : ordre de passage pour guider le chauffeur
-
----
-
-## 🏪 Gestion de l'état (Zustand)
-
-L'état global de l'application est géré par un store **Zustand** (`useAppStore.ts`) :
-
-```typescript
-interface AppState {
-  // Données des poubelles
-  bins: Poubelle[];           // Liste de toutes les poubelles
-  isLoadingBins: boolean;     // Indicateur de chargement
-
-  // Données de la tournée
-  optimalRoute: any | null;   // GeoJSON de l'itinéraire optimal
-  routeStats: RouteStats | null; // Distance & durée
-  isLoadingRoute: boolean;    // Indicateur de calcul en cours
-
-  // Actions
-  fetchBins: () => Promise<void>;        // Charger les poubelles
-  calculateRoute: () => Promise<void>;   // Calculer la tournée
-}
-```
-
-### Interfaces TypeScript
-
-```typescript
-// Dernière lecture d'un capteur IoT
-interface Lecture {
-  id: number;
-  remplissage_pct: number;  // Taux de remplissage (0-100%)
-  batterie_V: number;       // Tension batterie (Volts)
-  timestamp: string;        // Date/heure de la mesure
-  poubelle_id: number;      // ID de la poubelle associée
-}
-
-// Poubelle connectée
-interface Poubelle {
-  id: number;
-  nom: string;              // Nom/emplacement (ex: "ULPGL")
-  device_id: string;        // ID du capteur IoT
-  latitude: number;         // Coordonnée GPS
-  longitude: number;        // Coordonnée GPS
-  last_lecture?: Lecture;    // Dernière lecture capteur
-}
-
-// Statistiques de la tournée
-interface RouteStats {
-  total_distance_m: number; // Distance totale en mètres
-  total_duration_s: number; // Durée totale en secondes
-}
-```
-
----
-
-## 📜 Scripts disponibles
-
-| Commande | Description |
-|---|---|
-| `npm run dev` | 🚀 Démarre le serveur de développement Vite (HMR activé) |
-| `npm run build` | 📦 Compile TypeScript puis génère le bundle de production dans `dist/` |
-| `npm run preview` | 👀 Prévisualise le build de production localement |
-| `npm run lint` | 🔍 Exécute ESLint pour vérifier la qualité du code |
-
----
-
-## 🤝 Contribution
-
-Les contributions sont les bienvenues ! Voici comment participer :
-
-1. **Forkez** le dépôt
-2. **Créez** une branche pour votre fonctionnalité :
-   ```bash
-   git checkout -b feature/ma-nouvelle-fonctionnalite
-   ```
-3. **Committez** vos modifications :
-   ```bash
-   git commit -m "feat: ajout de ma nouvelle fonctionnalité"
-   ```
-4. **Poussez** la branche :
-   ```bash
-   git push origin feature/ma-nouvelle-fonctionnalite
-   ```
-5. **Ouvrez** une Pull Request
-
-### Conventions de commit
-
-Nous utilisons les [Conventional Commits](https://www.conventionalcommits.org/) :
-- `feat:` — Nouvelle fonctionnalité
-- `fix:` — Correction de bug
-- `docs:` — Documentation
-- `style:` — Formatage (pas de changement fonctionnel)
-- `refactor:` — Refactorisation du code
-
----
-
-## 👥 Équipe
-
-**Projet Mji Safi Connect** — Gestion intelligente des déchets à Goma, RD Congo
-
----
-
-## 📄 Licence
-
-Ce projet est développé dans le cadre d'un mémoire de fin d'études de Licence 3 en Génie Électrique et Informatique. Tous droits réservés.
+- **Projet** : Mji Safi Connect — Système Intégré de Gestion Intelligente des Déchets Urbains
+- **Cadre** : Travail de Fin de Cycle (TFC) / Mémoire d'Ingénieur en Génie Électrique & Informatique
+- **Zone d'application pilote** : Ville de Goma, Nord-Kivu, République Démocratique du Congo 🇨🇩
 
 ---
 
 <p align="center">
-  <strong>🌱 Mji Safi Connect — Pour une ville plus propre et plus connectée 🌱</strong>
+  <strong>🌱 Mji Safi Connect — L'innovation technologique au service d'une ville propre et durable 🌱</strong>
 </p>
