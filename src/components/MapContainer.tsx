@@ -1,70 +1,524 @@
-import React from 'react';
-import Map, { NavigationControl } from 'react-map-gl/mapbox';
+import React, { useState, useRef, useEffect } from 'react';
+import Map, { NavigationControl, Marker, Popup, Source, Layer, type MapRef } from 'react-map-gl/mapbox';
+import {
+  Badge,
+  Box,
+  Button,
+  Group,
+  Paper,
+  Text,
+  TextInput,
+  Tooltip,
+  Card,
+  ThemeIcon,
+  Progress,
+  Divider,
+  SegmentedControl,
+} from '@mantine/core';
+import {
+  IconBuildingWarehouse,
+  IconKey,
+  IconCheck,
+  IconMap,
+  IconTrash,
+  IconCpu,
+  IconFocusCentered,
+} from '@tabler/icons-react';
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
 import RouteLayer from './RouteLayer';
-import { useBins } from '../hooks/useBins';
+import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS } from '../data/gomaBoundary';
 
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+// Coordonnées du Dépôt Central (ULPGL Goma)
+const DEPOT_COORDS = {
+  latitude: -1.6792,
+  longitude: 29.2228,
+  nom: 'Dépôt Central ULPGL Goma',
+};
 
 const MapContainer: React.FC = () => {
-  useBins(); // Fetch bins on mount
-  const { bins, optimalRoute } = useAppStore();
+  const mapRef = useRef<MapRef>(null);
+  const { poubelles, selectedPoubelle, setSelectedPoubelle, tourneeActive, coordonneesEntreprise } = useAppStore();
+  const [showDepotPopup, setShowDepotPopup] = useState(false);
 
-  // Coordonnées de Goma par défaut
+  // Point de départ réel et dynamique (Siège de l'entreprise ou Dépôt)
+  const departureCoords = React.useMemo(() => {
+    if (tourneeActive?.depot_depart_latitude && tourneeActive?.depot_depart_longitude) {
+      return {
+        latitude: tourneeActive.depot_depart_latitude,
+        longitude: tourneeActive.depot_depart_longitude,
+        nom: tourneeActive.nom_point_depart || "Siège Entreprise (Départ Réel Tournée)",
+        isCustom: true,
+      };
+    }
+    if (coordonneesEntreprise) {
+      return {
+        latitude: coordonneesEntreprise.latitude,
+        longitude: coordonneesEntreprise.longitude,
+        nom: coordonneesEntreprise.nom || "Siège Entreprise (Position Réelle)",
+        isCustom: true,
+      };
+    }
+    return {
+      ...DEPOT_COORDS,
+      isCustom: false,
+    };
+  }, [tourneeActive, coordonneesEntreprise]);
+
+  // Style de carte : Rues urbaines ou Vue Satellite (pour voir les toits et parcelles)
+  const [mapStyleType, setMapStyleType] = useState<'streets' | 'satellite'>('satellite');
+
+  // Token Mapbox
+  const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
+  const [customToken, setCustomToken] = useState<string>(() => {
+    return localStorage.getItem('mji_safi_mapbox_token') || envToken;
+  });
+  const [inputToken, setInputToken] = useState('');
+  const [tokenConfigOpen, setTokenConfigOpen] = useState(false);
+
+  // Position par défaut centrée sur Goma
   const initialViewState = {
-    latitude: -1.6585,
-    longitude: 29.2205,
-    zoom: 13
+    latitude: -1.6792,
+    longitude: 29.2228,
+    zoom: 13.5,
   };
 
-  // Debug: Afficher les infos
-  console.log('MAPBOX_TOKEN:', MAPBOX_TOKEN);
-  console.log('Bins loaded:', bins);
+  // Centrage dynamique et précis sur la poubelle sélectionnée (zoom jusqu'à la parcelle)
+  useEffect(() => {
+    if (selectedPoubelle && mapRef.current) {
+      mapRef.current.flyTo({
+        center: [selectedPoubelle.longitude, selectedPoubelle.latitude],
+        zoom: 17.5, // Zoom précis au niveau appartement / bâtiment
+        duration: 1500,
+        essential: true,
+      });
+    }
+  }, [selectedPoubelle]);
 
-  if (!MAPBOX_TOKEN || MAPBOX_TOKEN.includes('...')) {
-    return (
-      <div style={{ 
-        padding: 40, 
-        backgroundColor: '#fff3cd', 
-        border: '2px solid #ffc107',
-        borderRadius: 8,
-        margin: 20 
-      }}>
-        <h2 style={{ color: '#856404', marginTop: 0 }}>⚠️ Configuration requise</h2>
-        <p style={{ color: '#856404' }}>
-          Le token Mapbox est manquant ou incomplet dans le fichier <code>.env</code>
-        </p>
-        <p style={{ color: '#856404' }}>
-          Token actuel: <code>{MAPBOX_TOKEN || 'NON DÉFINI'}</code>
-        </p>
-        <ol style={{ color: '#856404', marginLeft: 20 }}>
-          <li>Obtenez votre token sur <a href="https://mapbox.com" target="_blank">mapbox.com</a></li>
-          <li>Remplacez la valeur dans <code>frontend/.env</code></li>
-          <li>Relancez le serveur (<code>npm run dev</code>)</li>
-        </ol>
-        <p style={{ marginTop: 20, fontSize: 14, color: '#666' }}>
-          Nombre de poubelles chargées: {bins.length}
-        </p>
-      </div>
-    );
-  }
+  // Recadrer sur toute la ville de Goma
+  const handleRecadrerGoma = () => {
+    if (mapRef.current) {
+      mapRef.current.flyTo({
+        center: [29.2228, -1.6792],
+        zoom: 13.5,
+        duration: 1200,
+      });
+    }
+  };
+
+  // Création d'un dictionnaire d'ordre de passage pour les poubelles
+  const ordrePointsMap = React.useMemo(() => {
+    const dict: Record<string, number> = {};
+    if (tourneeActive && tourneeActive.points) {
+      tourneeActive.points.forEach((point) => {
+        if (point.poubelle && point.poubelle.id) {
+          dict[point.poubelle.id] = point.ordre;
+        }
+      });
+    }
+    return dict;
+  }, [tourneeActive]);
+
+  const handleSaveToken = () => {
+    if (inputToken.trim()) {
+      localStorage.setItem('mji_safi_mapbox_token', inputToken.trim());
+      setCustomToken(inputToken.trim());
+      setTokenConfigOpen(false);
+    }
+  };
+
+  const isRealToken =
+    customToken &&
+    customToken.startsWith('pk.') &&
+    !customToken.includes('placeholder') &&
+    customToken.length > 40;
+
+  const currentMapStyle =
+    mapStyleType === 'satellite'
+      ? 'mapbox://styles/mapbox/satellite-streets-v12'
+      : 'mapbox://styles/mapbox/streets-v12';
 
   return (
-    <Map
-      initialViewState={initialViewState}
-      style={{ width: '100%', height: '100%' }}
-      mapStyle="mapbox://styles/mapbox/streets-v11"
-      mapboxAccessToken={MAPBOX_TOKEN}
-    >
-      <NavigationControl position="top-right" />
+    <Box style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
+      {/* ------------------------------------------------------------- */}
+      {/* CAS 1 : TOKEN MAPBOX VALIDE -> RENDU MAPBOX GL COMPLET       */}
+      {/* ------------------------------------------------------------- */}
+      {isRealToken ? (
+        <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
+          {/* Barre de contrôle supérieure : Sélecteur de style et Recadrage Goma */}
+          <Paper
+            p="xs"
+            withBorder
+            radius="md"
+            shadow="sm"
+            style={{
+              position: 'absolute',
+              top: 14,
+              left: 14,
+              zIndex: 30,
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            <Group gap="xs">
+              <Badge color="teal" size="sm" variant="light">
+                Cible : Ville de Goma
+              </Badge>
 
-      {bins.map((bin) => (
-        <BinMarker key={bin.id} bin={bin} onClick={() => console.log('Clicked', bin.nom)} />
-      ))}
+              <SegmentedControl
+                size="xs"
+                value={mapStyleType}
+                onChange={(val: any) => setMapStyleType(val)}
+                data={[
+                  { label: '🛰️ Satellite (Parcelles)', value: 'satellite' },
+                  { label: '🗺️ Rues Urbaines', value: 'streets' },
+                ]}
+              />
 
-      <RouteLayer geojson={optimalRoute} />
-    </Map>
+              <Tooltip label="Recentrer la vue sur l'ensemble de la ville de Goma">
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="teal"
+                  leftSection={<IconFocusCentered size={14} />}
+                  onClick={handleRecadrerGoma}
+                >
+                  Vue Globale
+                </Button>
+              </Tooltip>
+            </Group>
+          </Paper>
+
+          <Map
+            ref={mapRef}
+            initialViewState={initialViewState}
+            style={{ width: '100%', height: '100%' }}
+            mapStyle={currentMapStyle}
+            mapboxAccessToken={customToken}
+            maxBounds={GOMA_BOUNDS} // Verrouille la caméra strictement sur Goma
+            minZoom={12} // Interdit de dézoomer hors de Goma
+            maxZoom={20} // Permet de zoomer jusqu'aux toits et parcelles
+          >
+            <NavigationControl position="top-right" />
+
+            {/* Calque de délimitation de la zone de collecte de Goma */}
+            <Source id="goma-boundary-source" type="geojson" data={GOMA_ZONE_GEOJSON}>
+              {/* Remplissage vert très discret */}
+              <Layer
+                id="goma-fill"
+                type="fill"
+                paint={{
+                  'fill-color': '#12b886',
+                  'fill-opacity': 0.08,
+                }}
+              />
+              {/* Ligne de délimitation de la ville */}
+              <Layer
+                id="goma-border"
+                type="line"
+                paint={{
+                  'line-color': '#20c997',
+                  'line-width': 2.5,
+                  'line-dasharray': [3, 2],
+                  'line-opacity': 0.85,
+                }}
+              />
+            </Source>
+
+            {/* 1. Point de Départ Réel (Siège Entreprise ou Dépôt Central) */}
+            <Marker
+              latitude={departureCoords.latitude}
+              longitude={departureCoords.longitude}
+              anchor="center"
+              onClick={(e: { originalEvent: Event }) => {
+                e.originalEvent.stopPropagation();
+                setShowDepotPopup(!showDepotPopup);
+              }}
+            >
+              <Tooltip label={`${departureCoords.nom} (Départ/Arrivée)`} withArrow position="top">
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    backgroundColor: departureCoords.isCustom ? '#1864ab' : '#1b4332',
+                    border: '3px solid white',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <IconBuildingWarehouse size={22} />
+                </div>
+              </Tooltip>
+            </Marker>
+
+            {showDepotPopup && (
+              <Popup
+                latitude={departureCoords.latitude}
+                longitude={departureCoords.longitude}
+                anchor="bottom"
+                onClose={() => setShowDepotPopup(false)}
+                closeOnClick={false}
+              >
+                <Box p={6}>
+                  <Text fw={700} size="sm" c={departureCoords.isCustom ? 'blue.9' : 'teal.9'}>
+                    {departureCoords.nom}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {departureCoords.isCustom
+                      ? 'Localisation réelle du siège / base de départ du camion'
+                      : 'Base de départ du véhicule benne & serveur central'}
+                  </Text>
+                  <Group gap={6} mt={6}>
+                    <Badge color={departureCoords.isCustom ? 'blue' : 'green'} size="xs">
+                      v0 (Point de Départ)
+                    </Badge>
+                    <Badge color="gray" size="xs" variant="outline">
+                      {departureCoords.latitude.toFixed(4)}, {departureCoords.longitude.toFixed(4)}
+                    </Badge>
+                  </Group>
+                </Box>
+              </Popup>
+            )}
+
+            {/* 2. Marqueurs des poubelles */}
+            {(poubelles || []).map((poubelle) => {
+              const orderNumber = ordrePointsMap[poubelle.id];
+              const isSelected = selectedPoubelle?.id === poubelle.id;
+              return (
+                <BinMarker
+                  key={poubelle.id}
+                  bin={poubelle}
+                  orderNumber={orderNumber}
+                  isSelected={isSelected}
+                  onClick={() => setSelectedPoubelle(poubelle)}
+                />
+              );
+            })}
+
+            {/* 3. Tracé de la tournée optimisée */}
+            <RouteLayer />
+          </Map>
+        </Box>
+      ) : (
+        /* ------------------------------------------------------------- */
+        /* CAS 2 : PAS DE TOKEN -> CARTE SCHÉMATIQUE LOCALE SANS CRASH   */
+        /* ------------------------------------------------------------- */
+        <Box
+          style={{
+            width: '100%',
+            height: '100%',
+            backgroundColor: '#e6f4ea',
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {/* Bandeau d'aide pour le token Mapbox */}
+          <Paper
+            p="md"
+            withBorder
+            radius="md"
+            shadow="sm"
+            style={{
+              position: 'absolute',
+              top: 16,
+              left: 16,
+              right: 16,
+              zIndex: 20,
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              backdropFilter: 'blur(6px)',
+              maxWidth: 550,
+            }}
+          >
+            <Group justify="space-between" mb={6}>
+              <Group gap={8}>
+                <ThemeIcon color="teal" variant="light" size="md">
+                  <IconMap size={18} />
+                </ThemeIcon>
+                <div>
+                  <Text size="sm" fw={700} c="teal.9">
+                    Supervision Cartographique — Ville de Goma
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    Réseau IoT Mji Safi Connect en temps réel
+                  </Text>
+                </div>
+              </Group>
+              <Badge color="blue" variant="light">
+                {(poubelles || []).length} poubelles actives
+              </Badge>
+            </Group>
+
+            <Text size="xs" c="dimmed" mb={8}>
+              Pour afficher les tuiles routières Mapbox précises, saisissez votre token public (obtenu gratuitement sur mapbox.com).
+            </Text>
+
+            {tokenConfigOpen ? (
+              <Group gap={8}>
+                <TextInput
+                  size="xs"
+                  placeholder="pk.eyJ1..."
+                  value={inputToken}
+                  onChange={(e) => setInputToken(e.currentTarget.value)}
+                  style={{ flex: 1 }}
+                />
+                <Button size="xs" color="teal" onClick={handleSaveToken} leftSection={<IconCheck size={14} />}>
+                  Appliquer
+                </Button>
+                <Button size="xs" variant="subtle" color="gray" onClick={() => setTokenConfigOpen(false)}>
+                  Fermer
+                </Button>
+              </Group>
+            ) : (
+              <Button
+                size="xs"
+                variant="light"
+                color="teal"
+                leftSection={<IconKey size={14} />}
+                onClick={() => setTokenConfigOpen(true)}
+              >
+                Activer le fond de carte Mapbox
+              </Button>
+            )}
+          </Paper>
+
+          {/* Grille cartographique interactive de Goma */}
+          <Box
+            style={{
+              flex: 1,
+              position: 'relative',
+              background: 'radial-gradient(circle at 50% 80%, #bbf7d0 0%, #dcfce7 60%, #f0fdf4 100%)',
+              overflow: 'auto',
+              padding: 24,
+              paddingTop: 140,
+            }}
+          >
+            <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+              <Group justify="space-between" mb="md">
+                <Text fw={700} size="sm" c="teal.9">
+                  Emplacements des bacs instrumentés & Nœuds IoT LoRaWAN (Goma)
+                </Text>
+                {tourneeActive && (
+                  <Badge color="teal" size="sm">
+                    Tournée active : {tourneeActive.distance_totale?.toFixed(1) ?? '—'} km
+                  </Badge>
+                )}
+              </Group>
+
+              {/* Représentation spatiale des bacs */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                  gap: 16,
+                }}
+              >
+                {/* Carte du Dépôt Central */}
+                <Card withBorder radius="md" p="sm" bg="#1b4332" style={{ color: '#fff' }}>
+                  <Group justify="space-between" mb={4}>
+                    <Group gap={8}>
+                      <IconBuildingWarehouse size={20} color="#69db7c" />
+                      <Text fw={700} size="sm" c="white">
+                        {DEPOT_COORDS.nom}
+                      </Text>
+                    </Group>
+                    <Badge color="green" size="xs">
+                      v0 (Départ)
+                    </Badge>
+                  </Group>
+                  <Text size="xs" style={{ opacity: 0.85 }}>
+                    Coordonnées : {DEPOT_COORDS.latitude}, {DEPOT_COORDS.longitude}
+                  </Text>
+                  <Text size="xs" style={{ opacity: 0.85 }}>
+                    Station de base LoRaWAN & Véhicule de collecte
+                  </Text>
+                </Card>
+
+                {/* Cartes des poubelles réelles */}
+                {(poubelles || []).map((pb) => {
+                  const niveau = pb.niveau_remplissage ?? 0;
+                  const isCritical = niveau >= pb.seuil_alerte;
+                  const orderNumber = ordrePointsMap[pb.id];
+                  const isSelected = selectedPoubelle?.id === pb.id;
+
+                  return (
+                    <Card
+                      key={pb.id}
+                      withBorder
+                      radius="md"
+                      p="sm"
+                      style={{
+                        backgroundColor: '#ffffff',
+                        borderColor: isSelected ? '#1c7ed6' : isCritical ? '#ffa8a8' : '#e9ecef',
+                        boxShadow: isSelected ? '0 0 0 2px #1c7ed6' : undefined,
+                        cursor: 'pointer',
+                        transition: 'transform 0.15s ease',
+                      }}
+                      onClick={() => setSelectedPoubelle(pb)}
+                    >
+                      <Group justify="space-between" mb={4}>
+                        <Group gap={6}>
+                          <IconTrash size={16} color={isCritical ? '#e03131' : '#2b8a3e'} />
+                          <Text fw={700} size="sm">
+                            {pb.bin_id}
+                          </Text>
+                        </Group>
+                        {orderNumber !== undefined && (
+                          <Badge color="blue" size="xs" circle>
+                            #{orderNumber}
+                          </Badge>
+                        )}
+                        <Badge color={isCritical ? 'red' : niveau >= 50 ? 'orange' : 'teal'} size="xs">
+                          {isCritical ? 'À collecter' : 'Normal'}
+                        </Badge>
+                      </Group>
+
+                      <Text size="xs" c="dimmed" lineClamp={1} mb={8}>
+                        {pb.localisation || 'Emplacement non renseigné'}
+                      </Text>
+
+                      <Group justify="space-between" mb={4}>
+                        <Text size="xs" c="dimmed">
+                          Remplissage (F)
+                        </Text>
+                        <Text size="xs" fw={700} c={isCritical ? 'red' : 'dark'}>
+                          {niveau.toFixed(0)}% / seuil {pb.seuil_alerte}%
+                        </Text>
+                      </Group>
+                      <Progress
+                        value={niveau}
+                        color={isCritical ? 'red' : niveau >= 50 ? 'orange' : 'teal'}
+                        size="sm"
+                        radius="xl"
+                        mb={8}
+                      />
+
+                      <Divider my={6} />
+                      <Group justify="space-between">
+                        <Group gap={4}>
+                          <IconCpu size={14} color="#868e96" />
+                          <Text size="11px" c="dimmed">
+                            {pb.noeud?.identifiant || 'Sans nœud'}
+                          </Text>
+                        </Group>
+                        <Text size="11px" c="dimmed">
+                          {pb.latitude.toFixed(4)}, {pb.longitude.toFixed(4)}
+                        </Text>
+                      </Group>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          </Box>
+        </Box>
+      )}
+    </Box>
   );
 };
 

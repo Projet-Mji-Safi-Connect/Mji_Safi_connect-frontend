@@ -2,13 +2,13 @@ import { useEffect } from 'react';
 import { useAppStore } from '../store/useAppStore';
 
 export const useBins = () => {
-  const fetchBins = useAppStore((state) => state.fetchBins);
+  const fetchPoubelles = useAppStore((state) => state.fetchPoubelles);
 
   useEffect(() => {
-    fetchBins();
-    
-    // Optionnel: Polling toutes les 30 secondes
-    const interval = setInterval(fetchBins, 30000);
+    fetchPoubelles();
+
+    // Polling toutes les 30 secondes pour actualiser les données IoT
+    const interval = setInterval(fetchPoubelles, 30000);
     return () => clearInterval(interval);
-  }, [fetchBins]);
+  }, [fetchPoubelles]);
 };
