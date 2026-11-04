@@ -10,6 +10,7 @@ import {
 } from '@mantine/core';
 import { IconAlertCircle, IconCheck, IconKey } from '@tabler/icons-react';
 import { authApi } from '../../api/client';
+import { validateMotDePasse } from '../../utils/validators';
 
 interface ModalChangerMotDePasseProps {
   opened: boolean;
@@ -28,12 +29,17 @@ export const ModalChangerMotDePasse: React.FC<ModalChangerMotDePasseProps> = ({
   const [nouveauMotDePasse, setNouveauMotDePasse] = useState('');
   const [confirmerMotDePasse, setConfirmerMotDePasse] = useState('');
 
+  const [nouveauError, setNouveauError] = useState<string | null>(null);
+  const [confirmerError, setConfirmerError] = useState<string | null>(null);
+
   const handleClose = () => {
     setError(null);
     setSuccess(false);
     setAncienMotDePasse('');
     setNouveauMotDePasse('');
     setConfirmerMotDePasse('');
+    setNouveauError(null);
+    setConfirmerError(null);
     onClose();
   };
 
@@ -42,18 +48,21 @@ export const ModalChangerMotDePasse: React.FC<ModalChangerMotDePasseProps> = ({
     setError(null);
     setSuccess(false);
 
-    if (!ancienMotDePasse || !nouveauMotDePasse) {
-      setError('Veuillez renseigner tous les champs.');
+    if (!ancienMotDePasse.trim()) {
+      setError('Veuillez renseigner votre mot de passe actuel.');
       return;
     }
 
-    if (nouveauMotDePasse.length < 8) {
-      setError('Le nouveau mot de passe doit comporter au moins 8 caractères.');
-      return;
-    }
-
+    const errNouveau = validateMotDePasse(nouveauMotDePasse);
+    let errConfirmer = null;
     if (nouveauMotDePasse !== confirmerMotDePasse) {
-      setError('La confirmation ne correspond pas au nouveau mot de passe.');
+      errConfirmer = 'La confirmation ne correspond pas au nouveau mot de passe.';
+    }
+
+    setNouveauError(errNouveau);
+    setConfirmerError(errConfirmer);
+
+    if (errNouveau || errConfirmer) {
       return;
     }
 
@@ -123,10 +132,14 @@ export const ModalChangerMotDePasse: React.FC<ModalChangerMotDePasseProps> = ({
           <PasswordInput
             required
             label="Nouveau mot de passe"
-            description="Minimum 8 caractères"
+            description="Minimum 8 caractères (lettres + chiffres)"
             placeholder="Nouveau mot de passe"
             value={nouveauMotDePasse}
-            onChange={(e) => setNouveauMotDePasse(e.currentTarget.value)}
+            error={nouveauError}
+            onChange={(e) => {
+              setNouveauMotDePasse(e.currentTarget.value);
+              if (nouveauError) setNouveauError(validateMotDePasse(e.currentTarget.value));
+            }}
           />
 
           <PasswordInput
@@ -134,7 +147,11 @@ export const ModalChangerMotDePasse: React.FC<ModalChangerMotDePasseProps> = ({
             label="Confirmer le nouveau mot de passe"
             placeholder="Retapez le nouveau mot de passe"
             value={confirmerMotDePasse}
-            onChange={(e) => setConfirmerMotDePasse(e.currentTarget.value)}
+            error={confirmerError}
+            onChange={(e) => {
+              setConfirmerMotDePasse(e.currentTarget.value);
+              if (confirmerError && e.currentTarget.value === nouveauMotDePasse) setConfirmerError(null);
+            }}
           />
 
           <Group justify="flex-end" mt="md">

@@ -25,11 +25,13 @@ import {
 } from '@tabler/icons-react';
 import { securiteApi, tourneesApi } from '../api/client';
 import type { Tournee } from '../types';
+import { validateCodePlaque } from '../utils/validators';
 
 export const ChauffeurMobilePage: React.FC = () => {
   const [tournees, setTournees] = useState<Tournee[]>([]);
   const [selectedTourneeId, setSelectedTourneeId] = useState<string | null>(null);
   const [codePlaque, setCodePlaque] = useState('GOM-001');
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [loadingScan, setLoadingScan] = useState(false);
   const [gpsCoordonnees, setGpsCoordonnees] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsErreur, setGpsErreur] = useState<string | null>(null);
@@ -88,7 +90,13 @@ export const ChauffeurMobilePage: React.FC = () => {
 
   const handleExecuterScan = async (codeAValider?: string) => {
     const code = (codeAValider || codePlaque).trim().toUpperCase();
-    if (!code) return;
+    setCodeError(null);
+
+    const err = validateCodePlaque(code, true);
+    if (err) {
+      setCodeError(err);
+      return;
+    }
 
     setLoadingScan(true);
     setScanResult(null);
@@ -192,11 +200,15 @@ export const ChauffeurMobilePage: React.FC = () => {
             Scannez le QR Code gravé au laser ou tapez le code (ex: GOM-001) lors de la remise en place du bac.
           </Text>
 
-          <Group mb="sm">
+          <Group mb="sm" align="flex-start">
             <TextInput
               placeholder="Ex: GOM-001"
               value={codePlaque}
-              onChange={(e) => setCodePlaque(e.target.value.toUpperCase())}
+              error={codeError}
+              onChange={(e) => {
+                setCodePlaque(e.target.value.toUpperCase());
+                if (codeError) setCodeError(validateCodePlaque(e.target.value, true));
+              }}
               style={{ flex: 1 }}
               leftSection={<IconQrcode size={16} />}
             />

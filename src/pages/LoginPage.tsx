@@ -15,10 +15,13 @@ import {
 } from '@mantine/core';
 import { IconRecycle, IconAlertCircle, IconSparkles } from '@tabler/icons-react';
 import { useAuthStore } from '../store/useAuthStore';
+import { validateEmail } from '../utils/validators';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,13 +29,19 @@ export const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Veuillez renseigner votre email et mot de passe.');
+    setError(null);
+
+    const errMail = validateEmail(email);
+    const errPwd = !password ? 'Le mot de passe est obligatoire.' : null;
+
+    setEmailError(errMail);
+    setPasswordError(errPwd);
+
+    if (errMail || errPwd) {
       return;
     }
 
     setLoading(true);
-    setError(null);
 
     try {
       await login(email.trim(), password);
@@ -51,6 +60,8 @@ export const LoginPage: React.FC = () => {
   const handlePreloadAdmin = () => {
     setEmail('admin@mjisafi-connect.org');
     setPassword('admin1234');
+    setEmailError(null);
+    setPasswordError(null);
     setError(null);
   };
 
@@ -100,7 +111,11 @@ export const LoginPage: React.FC = () => {
                 label="Adresse Email"
                 placeholder="admin@mjisafi-connect.org"
                 value={email}
-                onChange={(e) => setEmail(e.currentTarget.value)}
+                error={emailError}
+                onChange={(e) => {
+                  setEmail(e.currentTarget.value);
+                  if (emailError) setEmailError(validateEmail(e.currentTarget.value));
+                }}
                 required
                 radius="md"
               />
@@ -109,7 +124,11 @@ export const LoginPage: React.FC = () => {
                 label="Mot de passe"
                 placeholder="Votre mot de passe"
                 value={password}
-                onChange={(e) => setPassword(e.currentTarget.value)}
+                error={passwordError}
+                onChange={(e) => {
+                  setPassword(e.currentTarget.value);
+                  if (passwordError && e.currentTarget.value) setPasswordError(null);
+                }}
                 required
                 radius="md"
               />

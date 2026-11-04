@@ -18,6 +18,7 @@ import {
   IconPhone,
 } from '@tabler/icons-react';
 import type { Poubelle } from '../../types';
+import { validateTelephone, normalizeTelephone } from '../../utils/validators';
 
 interface ModalDemenagementProps {
   opened: boolean;
@@ -34,6 +35,7 @@ export const ModalDemenagement: React.FC<ModalDemenagementProps> = ({
 }) => {
   const [nouvelleAdresse, setNouvelleAdresse] = useState('');
   const [nouveauTelephone, setNouveauTelephone] = useState('');
+  const [telephoneError, setTelephoneError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,11 +43,28 @@ export const ModalDemenagement: React.FC<ModalDemenagementProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+
+    if (!nouvelleAdresse.trim()) {
+      setError('Veuillez spécifier la nouvelle adresse de destination.');
+      return;
+    }
+
+    const errTel = nouveauTelephone.trim() ? validateTelephone(nouveauTelephone, false) : null;
+    setTelephoneError(errTel);
+    if (errTel) {
+      setError('Veuillez corriger le numéro de téléphone.');
+      return;
+    }
+
+    setLoading(true);
 
     const token = localStorage.getItem('access_token');
     const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+    const telFinal = nouveauTelephone.trim()
+      ? normalizeTelephone(nouveauTelephone)
+      : poubelle.telephone_referent;
 
     try {
       const res = await fetch(`${apiBaseUrl}/securite/poubelles/${poubelle.id}/demenagement`, {
@@ -55,8 +74,8 @@ export const ModalDemenagement: React.FC<ModalDemenagementProps> = ({
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          nouvelle_adresse: nouvelleAdresse || poubelle.localisation,
-          telephone_referent: nouveauTelephone || poubelle.telephone_referent,
+          nouvelle_adresse: nouvelleAdresse.trim() || poubelle.localisation,
+          telephone_referent: telFinal,
         }),
       });
 
@@ -127,9 +146,16 @@ export const ModalDemenagement: React.FC<ModalDemenagementProps> = ({
 
           <TextInput
             label="Numéro de Téléphone Référent (Abonné)"
+            description="Format : +243 8x/9x xxxxxxxx ou 08x/09x xxxxxxxx"
             placeholder="ex: +243997654321"
             value={nouveauTelephone}
-            onChange={(e) => setNouveauTelephone(e.currentTarget.value)}
+            error={telephoneError}
+            onChange={(e) => {
+              setNouveauTelephone(e.currentTarget.value);
+              if (telephoneError) {
+                setTelephoneError(e.currentTarget.value.trim() ? validateTelephone(e.currentTarget.value, false) : null);
+              }
+            }}
             leftSection={<IconPhone size={16} />}
           />
 

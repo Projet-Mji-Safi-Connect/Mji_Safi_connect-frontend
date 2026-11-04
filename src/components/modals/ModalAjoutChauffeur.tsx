@@ -14,6 +14,14 @@ import {
 } from '@mantine/core';
 import { IconAlertCircle, IconUserPlus, IconId, IconPhone, IconShieldLock } from '@tabler/icons-react';
 import { useAppStore } from '../../store/useAppStore';
+import {
+  validateNom,
+  validateTelephone,
+  validateEmail,
+  validateMotDePasse,
+  validatePermis,
+  normalizeTelephone,
+} from '../../utils/validators';
 
 interface ModalAjoutChauffeurProps {
   opened: boolean;
@@ -38,8 +46,18 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
   const [notes, setNotes] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
 
+  // Erreurs de validation Regex par champ
+  const [errors, setErrors] = useState<{
+    nom?: string | null;
+    telephone?: string | null;
+    email?: string | null;
+    motDePasse?: string | null;
+    numeroPermis?: string | null;
+  }>({});
+
   const handleClose = () => {
     setError(null);
+    setErrors({});
     onClose();
   };
 
@@ -47,20 +65,28 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
     e.preventDefault();
     setError(null);
 
-    if (!nom.trim()) {
-      setError('Veuillez renseigner le nom complet du chauffeur.');
+    const errNom = validateNom(nom);
+    const errTel = validateTelephone(telephone, true);
+    const errMail = email.trim() ? validateEmail(email) : null;
+    const errPwd = validateMotDePasse(motDePasse);
+    const errPermis = validatePermis(numeroPermis, false);
+
+    const newErrors = {
+      nom: errNom,
+      telephone: errTel,
+      email: errMail,
+      motDePasse: errPwd,
+      numeroPermis: errPermis,
+    };
+    setErrors(newErrors);
+
+    if (errNom || errTel || errMail || errPwd || errPermis) {
+      setError('Veuillez corriger les erreurs dans le formulaire avant de valider.');
       return;
     }
 
-    if (!telephone.trim() || telephone.trim() === '+243') {
-      setError('Le numéro de téléphone est obligatoire (utilisé pour la connexion mobile).');
-      return;
-    }
-
-    if (!motDePasse || motDePasse.length < 8) {
-      setError('Le mot de passe initial doit comporter au moins 8 caractères.');
-      return;
-    }
+    // Normaliser le téléphone au format officiel +243...
+    const telNormalise = normalizeTelephone(telephone);
 
     // Si email vide, en générer un automatiquement à partir du nom
     let emailFinal = email.trim();
@@ -73,7 +99,7 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
     try {
       await creerChauffeur({
         nom: nom.trim(),
-        telephone: telephone.trim(),
+        telephone: telNormalise,
         email: emailFinal,
         mot_de_passe: motDePasse,
         role: 'chauffeur',
@@ -95,9 +121,11 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
       setContactUrgence('');
       setNotes('');
       setMotDePasse('');
+      setErrors({});
       handleClose();
     } catch (err: any) {
-      setError(err.message || 'Impossible d\'enregistrer le chauffeur.');
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : err.message || 'Impossible d\'enregistrer le chauffeur.');
     } finally {
       setLoading(false);
     }
@@ -140,7 +168,11 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
               label="Nom complet de l'employé"
               placeholder="ex: Patrick Kambale"
               value={nom}
-              onChange={(e) => setNom(e.currentTarget.value)}
+              error={errors.nom}
+              onChange={(e) => {
+                setNom(e.currentTarget.value);
+                if (errors.nom) setErrors((prev) => ({ ...prev, nom: validateNom(e.currentTarget.value) }));
+              }}
             />
 
             <TextInput
@@ -150,7 +182,11 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
               placeholder="+243997123456"
               leftSection={<IconPhone size={16} />}
               value={telephone}
-              onChange={(e) => setTelephone(e.currentTarget.value)}
+              error={errors.telephone}
+              onChange={(e) => {
+                setTelephone(e.currentTarget.value);
+                if (errors.telephone) setErrors((prev) => ({ ...prev, telephone: validateTelephone(e.currentTarget.value, true) }));
+              }}
             />
           </SimpleGrid>
 
@@ -160,17 +196,25 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
               description="Générée auto si laissée vide"
               placeholder="patrick.kambale@mjisafi-connect.org"
               value={email}
-              onChange={(e) => setEmail(e.currentTarget.value)}
+              error={errors.email}
+              onChange={(e) => {
+                setEmail(e.currentTarget.value);
+                if (errors.email) setErrors((prev) => ({ ...prev, email: e.currentTarget.value.trim() ? validateEmail(e.currentTarget.value) : null }));
+              }}
             />
 
             <PasswordInput
               required
               label="Mot de passe initial"
-              description="Minimum 8 caractères"
+              description="Minimum 8 caractères (lettres + chiffres)"
               placeholder="Mot de passe confidentiel"
               leftSection={<IconShieldLock size={16} />}
               value={motDePasse}
-              onChange={(e) => setMotDePasse(e.currentTarget.value)}
+              error={errors.motDePasse}
+              onChange={(e) => {
+                setMotDePasse(e.currentTarget.value);
+                if (errors.motDePasse) setErrors((prev) => ({ ...prev, motDePasse: validateMotDePasse(e.currentTarget.value) }));
+              }}
             />
           </SimpleGrid>
 
@@ -182,7 +226,11 @@ export const ModalAjoutChauffeur: React.FC<ModalAjoutChauffeurProps> = ({
               placeholder="ex: CD-NK-2024-C902"
               leftSection={<IconId size={16} />}
               value={numeroPermis}
-              onChange={(e) => setNumeroPermis(e.currentTarget.value)}
+              error={errors.numeroPermis}
+              onChange={(e) => {
+                setNumeroPermis(e.currentTarget.value);
+                if (errors.numeroPermis) setErrors((prev) => ({ ...prev, numeroPermis: validatePermis(e.currentTarget.value, false) }));
+              }}
             />
 
             <TextInput

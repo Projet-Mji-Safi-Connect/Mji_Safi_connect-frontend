@@ -28,6 +28,12 @@ import {
   IconCheck,
   IconInfoCircle,
 } from '@tabler/icons-react';
+import {
+  validateTelephone,
+  validateMontant,
+  validateSignalementTexte,
+  normalizeTelephone,
+} from '../utils/validators';
 
 interface BacData {
   bin_id: string;
@@ -56,6 +62,7 @@ export const PortailCitoyenPage: React.FC = () => {
 
   // Formulaire de signalement
   const [signalementTexte, setSignalementTexte] = useState('');
+  const [signalementError, setSignalementError] = useState<string | null>(null);
   const [signalementLoading, setSignalementLoading] = useState(false);
   const [signalementResult, setSignalementResult] = useState<{
     intention: string;
@@ -66,7 +73,9 @@ export const PortailCitoyenPage: React.FC = () => {
   // Formulaire de paiement Mobile Money
   const [operateur, setOperateur] = useState('M-PESA');
   const [montant, setMontant] = useState('5.0');
+  const [montantError, setMontantError] = useState<string | null>(null);
   const [telephonePayeur, setTelephonePayeur] = useState('+24399');
+  const [telephoneError, setTelephoneError] = useState<string | null>(null);
   const [paiementLoading, setPaiementLoading] = useState(false);
   const [paiementResult, setPaiementResult] = useState<{
     succes: boolean;
@@ -98,17 +107,26 @@ export const PortailCitoyenPage: React.FC = () => {
 
   const handleEnvoyerSignalement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signalementTexte.trim()) return;
+    setSignalementError(null);
+
+    const err = validateSignalementTexte(signalementTexte);
+    if (err) {
+      setSignalementError(err);
+      return;
+    }
 
     try {
       setSignalementLoading(true);
       const res = await fetch(`${apiBaseUrl}/public/bacs/${codePlaque}/signalement`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texte: signalementTexte }),
+        body: JSON.stringify({ texte: signalementTexte.trim() }),
       });
 
-      if (!res.ok) throw new Error('Erreur lors de la transmission.');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Erreur lors de la transmission.');
+      }
       const data = await res.json();
       setSignalementResult({
         intention: data.intention_detectee,
@@ -117,7 +135,7 @@ export const PortailCitoyenPage: React.FC = () => {
       });
       setSignalementTexte('');
     } catch (err: any) {
-      alert(err.message);
+      setSignalementError(err.message);
     } finally {
       setSignalementLoading(false);
     }
@@ -125,6 +143,21 @@ export const PortailCitoyenPage: React.FC = () => {
 
   const handlePayerMobileMoney = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMontantError(null);
+    setTelephoneError(null);
+
+    const errMontant = validateMontant(montant);
+    const errTel = validateTelephone(telephonePayeur, true);
+
+    setMontantError(errMontant);
+    setTelephoneError(errTel);
+
+    if (errMontant || errTel) {
+      return;
+    }
+
+    const telNormalise = normalizeTelephone(telephonePayeur);
+
     try {
       setPaiementLoading(true);
       const res = await fetch(`${apiBaseUrl}/public/bacs/${codePlaque}/paiement`, {
@@ -133,11 +166,14 @@ export const PortailCitoyenPage: React.FC = () => {
         body: JSON.stringify({
           montant: parseFloat(montant),
           operateur: operateur,
-          telephone: telephonePayeur,
+          telephone: telNormalise,
         }),
       });
 
-      if (!res.ok) throw new Error('Erreur de transaction.');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Erreur de transaction.');
+      }
       const data = await res.json();
       setPaiementResult({
         succes: data.succes,
@@ -145,7 +181,7 @@ export const PortailCitoyenPage: React.FC = () => {
         message: data.message,
       });
     } catch (err: any) {
-      alert(err.message);
+      setTelephoneError(err.message);
     } finally {
       setPaiementLoading(false);
     }
@@ -311,15 +347,25 @@ export const PortailCitoyenPage: React.FC = () => {
                   <TextInput
                     size="xs"
                     label="Montant (USD)"
+                    placeholder="ex: 5.0"
                     value={montant}
-                    onChange={(e) => setMontant(e.currentTarget.value)}
+                    error={montantError}
+                    onChange={(e) => {
+                      setMontant(e.currentTarget.value);
+                      if (montantError) setMontantError(validateMontant(e.currentTarget.value));
+                    }}
                     required
                   />
                   <TextInput
                     size="xs"
                     label="Téléphone Payeur"
+                    placeholder="ex: +243997123456"
                     value={telephonePayeur}
-                    onChange={(e) => setTelephonePayeur(e.currentTarget.value)}
+                    error={telephoneError}
+                    onChange={(e) => {
+                      setTelephonePayeur(e.currentTarget.value);
+                      if (telephoneError) setTelephoneError(validateTelephone(e.currentTarget.value, true));
+                    }}
                     required
                   />
                 </Group>
@@ -373,7 +419,10 @@ export const PortailCitoyenPage: React.FC = () => {
                 variant="outline"
                 color="gray"
                 style={{ cursor: 'pointer' }}
-                onClick={() => setSignalementTexte('Ma poubelle déborde de déchets.')}
+                onClick={() => {
+                  setSignalementTexte('Ma poubelle déborde de déchets.');
+                  setSignalementError(null);
+                }}
               >
                 + Poubelle déborde
               </Badge>
@@ -382,7 +431,10 @@ export const PortailCitoyenPage: React.FC = () => {
                 variant="outline"
                 color="gray"
                 style={{ cursor: 'pointer' }}
-                onClick={() => setSignalementTexte('Une roue du bac est cassée.')}
+                onClick={() => {
+                  setSignalementTexte('Une roue du bac est cassée.');
+                  setSignalementError(null);
+                }}
               >
                 + Roue cassée
               </Badge>
@@ -391,7 +443,10 @@ export const PortailCitoyenPage: React.FC = () => {
                 variant="outline"
                 color="gray"
                 style={{ cursor: 'pointer' }}
-                onClick={() => setSignalementTexte('Le capteur semble éteint.')}
+                onClick={() => {
+                  setSignalementTexte('Le capteur semble éteint.');
+                  setSignalementError(null);
+                }}
               >
                 + Capteur éteint
               </Badge>
@@ -403,7 +458,11 @@ export const PortailCitoyenPage: React.FC = () => {
                   size="xs"
                   placeholder="Décrivez la situation en français ou en swahili..."
                   value={signalementTexte}
-                  onChange={(e) => setSignalementTexte(e.currentTarget.value)}
+                  error={signalementError}
+                  onChange={(e) => {
+                    setSignalementTexte(e.currentTarget.value);
+                    if (signalementError) setSignalementError(validateSignalementTexte(e.currentTarget.value));
+                  }}
                   minRows={2}
                   required
                 />

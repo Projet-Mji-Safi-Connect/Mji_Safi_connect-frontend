@@ -11,6 +11,12 @@ import {
   Text,
 } from '@mantine/core';
 import { useAppStore } from '../../store/useAppStore';
+import {
+  validateBinId,
+  validateNoeudId,
+  validateMacAddress,
+  validateGps,
+} from '../../utils/validators';
 
 interface ModalAjoutPoubelleProps {
   opened: boolean;
@@ -36,40 +42,65 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
   const [firmware, setFirmware] = useState('v1.0.0');
   const [error, setError] = useState<string | null>(null);
 
+  const [errors, setErrors] = useState<{
+    binId?: string | null;
+    noeudId?: string | null;
+    adresseMac?: string | null;
+    gps?: string | null;
+  }>({});
+
   const handleClose = () => {
     setError(null);
+    setErrors({});
     onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!binId || !noeudId) {
-      setError('Veuillez renseigner l\'identifiant du bac et du nœud IoT.');
+
+    const errBin = validateBinId(binId);
+    const errNoeud = validateNoeudId(noeudId);
+    const errMac = adresseMac ? validateMacAddress(adresseMac, false) : null;
+    const errGps = validateGps(latitude, longitude);
+
+    const newErrors = {
+      binId: errBin,
+      noeudId: errNoeud,
+      adresseMac: errMac,
+      gps: errGps,
+    };
+    setErrors(newErrors);
+
+    if (errBin || errNoeud || errMac || errGps) {
+      setError('Veuillez corriger les informations saisies avant de continuer.');
       return;
     }
 
     setLoading(true);
     try {
       await creerPoubelle({
-        bin_id: binId.trim(),
+        bin_id: binId.trim().toUpperCase(),
         localisation: localisation.trim() || undefined,
         latitude: Number(latitude),
         longitude: Number(longitude),
         hauteur: Number(hauteur),
         seuil_alerte: Number(seuilAlerte),
         noeud: {
-          identifiant: noeudId.trim(),
-          adresse_mac: adresseMac.trim() || undefined,
+          identifiant: noeudId.trim().toUpperCase(),
+          adresse_mac: adresseMac.trim() ? adresseMac.trim().toUpperCase() : undefined,
           version_firmware: firmware.trim() || undefined,
         },
       });
       setBinId('');
       setLocalisation('');
       setNoeudId('');
+      setAdresseMac('');
+      setErrors({});
       handleClose();
     } catch (err: any) {
-      setError(err.message || 'Impossible de créer la poubelle.');
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : err.message || 'Impossible de créer la poubelle.');
     } finally {
       setLoading(false);
     }
@@ -99,14 +130,22 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
               label="Identifiant Poubelle"
               placeholder="ex: BIN-005"
               value={binId}
-              onChange={(e) => setBinId(e.currentTarget.value)}
+              error={errors.binId}
+              onChange={(e) => {
+                setBinId(e.currentTarget.value);
+                if (errors.binId) setErrors((prev) => ({ ...prev, binId: validateBinId(e.currentTarget.value) }));
+              }}
             />
             <TextInput
               required
               label="ID Nœud IoT"
               placeholder="ex: NOEUD-005"
               value={noeudId}
-              onChange={(e) => setNoeudId(e.currentTarget.value)}
+              error={errors.noeudId}
+              onChange={(e) => {
+                setNoeudId(e.currentTarget.value);
+                if (errors.noeudId) setErrors((prev) => ({ ...prev, noeudId: validateNoeudId(e.currentTarget.value) }));
+              }}
             />
           </SimpleGrid>
 
@@ -123,6 +162,7 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
               label="Latitude GPS"
               decimalScale={6}
               value={latitude}
+              error={errors.gps}
               onChange={setLatitude}
             />
             <NumberInput
@@ -130,6 +170,7 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
               label="Longitude GPS"
               decimalScale={6}
               value={longitude}
+              error={errors.gps}
               onChange={setLongitude}
             />
           </SimpleGrid>
@@ -162,7 +203,11 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
               label="Adresse MAC (Optionnel)"
               placeholder="ex: 24:6F:28:AB:CD:EF"
               value={adresseMac}
-              onChange={(e) => setAdresseMac(e.currentTarget.value)}
+              error={errors.adresseMac}
+              onChange={(e) => {
+                setAdresseMac(e.currentTarget.value);
+                if (errors.adresseMac) setErrors((prev) => ({ ...prev, adresseMac: e.currentTarget.value.trim() ? validateMacAddress(e.currentTarget.value, false) : null }));
+              }}
             />
             <TextInput
               label="Version Firmware"
