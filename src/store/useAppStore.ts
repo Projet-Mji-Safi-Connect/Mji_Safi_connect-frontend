@@ -22,6 +22,8 @@ interface AppState {
   poubellesACollecter: Poubelle[];
   tournees: Tournee[];
   tourneeActive: Tournee | null;
+  tourneesMultiActives: Tournee[];
+  vueTourneeSelectionnee: string | 'toutes';
   chauffeurs: Utilisateur[];
   selectedPoubelle: Poubelle | null;
   selectedChauffeur: Utilisateur | null;
@@ -50,6 +52,8 @@ interface AppState {
   setSelectedPoubelle: (poubelle: Poubelle | null) => void;
   setSelectedChauffeur: (chauffeur: Utilisateur | null) => void;
   setTourneeActive: (tournee: Tournee | null) => void;
+  setTourneesMultiActives: (tournees: Tournee[]) => void;
+  setVueTourneeSelectionnee: (selection: string | 'toutes') => void;
   setFiltreEtat: (filtre: 'tous' | 'a_collecter') => void;
   clearActionMessage: () => void;
 }
@@ -59,6 +63,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   poubellesACollecter: [],
   tournees: [],
   tourneeActive: null,
+  tourneesMultiActives: [],
+  vueTourneeSelectionnee: 'toutes',
   chauffeurs: [],
   selectedPoubelle: null,
   selectedChauffeur: null,
@@ -123,9 +129,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const liste = await tourneesApi.lister();
       const tourneesArray = Array.isArray(liste) ? liste : [];
+      const actives = tourneesArray.filter(
+        (t) => t.statut === 'planifiee' || t.statut === 'en_cours'
+      );
       set({
         tournees: tourneesArray,
         tourneeActive: get().tourneeActive || (tourneesArray.length > 0 ? tourneesArray[0] : null),
+        tourneesMultiActives: actives.length > 0 ? actives : (get().tourneeActive ? [get().tourneeActive!] : []),
       });
     } catch (err: any) {
       console.error('Erreur chargement tournées:', err);
@@ -180,13 +190,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isLoadingTournee: true, actionMessage: null });
     try {
       const nouvellesTournees = await tourneesApi.genererMulti(options);
+      const tourneesArray = Array.isArray(nouvellesTournees) ? nouvellesTournees : [];
       set((state) => ({
-        tourneeActive: nouvellesTournees[0] || state.tourneeActive,
-        tournees: [...nouvellesTournees, ...state.tournees],
+        tourneesMultiActives: tourneesArray,
+        tourneeActive: tourneesArray[0] || state.tourneeActive,
+        vueTourneeSelectionnee: 'toutes',
+        tournees: [...tourneesArray, ...state.tournees],
         isLoadingTournee: false,
         actionMessage: {
           type: 'success',
-          text: `✅ ${nouvellesTournees.length} tournées générées avec succès (répartition équilibrée multi-chauffeurs sans conflit)`,
+          text: `✅ ${tourneesArray.length} tournées VRP créées avec succès (${tourneesArray.reduce((acc, t) => acc + (t.points?.length || 0), 0)} bacs répartis équitablement).`,
         },
       }));
 
@@ -336,6 +349,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSelectedPoubelle: (poubelle) => set({ selectedPoubelle: poubelle }),
   setSelectedChauffeur: (chauffeur) => set({ selectedChauffeur: chauffeur }),
   setTourneeActive: (tournee) => set({ tourneeActive: tournee }),
+  setTourneesMultiActives: (tournees) => set({ tourneesMultiActives: tournees }),
+  setVueTourneeSelectionnee: (selection) => set({ vueTourneeSelectionnee: selection }),
   setFiltreEtat: (filtre) => set({ filtreEtat: filtre }),
   clearActionMessage: () => set({ actionMessage: null }),
 }));

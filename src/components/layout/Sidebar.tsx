@@ -17,8 +17,10 @@ import {
   Card,
   Box,
   ActionIcon,
-  Tooltip,
   SegmentedControl,
+  MultiSelect,
+  Avatar,
+  Collapse,
 } from '@mantine/core';
 import {
   IconTruck,
@@ -38,6 +40,9 @@ import {
   IconLock,
   IconCurrentLocation,
   IconFileText,
+  IconEye,
+  IconChevronDown,
+  IconChevronUp,
 } from '@tabler/icons-react';
 import { useAppStore } from '../../store/useAppStore';
 import { securiteApi } from '../../api/client';
@@ -46,6 +51,7 @@ import { ModalPlaqueLaser } from '../modals/ModalPlaqueLaser';
 import { ModalDemenagement } from '../modals/ModalDemenagement';
 import { ModalDetailChauffeur } from '../modals/ModalDetailChauffeur';
 import { ModalDebriefingTournee } from '../modals/ModalDebriefingTournee';
+import { getPaletteChauffeur } from '../../utils/colors';
 
 export const Sidebar: React.FC = () => {
   const {
@@ -53,6 +59,9 @@ export const Sidebar: React.FC = () => {
     poubellesACollecter,
     tournees,
     tourneeActive,
+    tourneesMultiActives,
+    vueTourneeSelectionnee,
+    setVueTourneeSelectionnee,
     chauffeurs,
     selectedPoubelle,
     setSelectedPoubelle,
@@ -75,6 +84,11 @@ export const Sidebar: React.FC = () => {
 
   // Mode de génération : Individuel vs Multi-chauffeurs partitionné (VRP)
   const [typeGeneration, setTypeGeneration] = useState<'individuelle' | 'multi'>('individuelle');
+  // Chauffeurs sélectionnés pour la flotte multi-camions
+  const [selectedMultiChauffeurIds, setSelectedMultiChauffeurIds] = useState<string[]>([]);
+  // Étapes dépliées par tournée dans le mode multi
+  const [expandedTourneeId, setExpandedTourneeId] = useState<string | null>(null);
+
   // Point de départ réel : Position de l'entreprise (GPS réel) vs Dépôt ULPGL
   const [pointDepartChoix, setPointDepartChoix] = useState<'entreprise' | 'ulpgl'>('entreprise');
   const [positionGpsDetectee, setPositionGpsDetectee] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -92,6 +106,16 @@ export const Sidebar: React.FC = () => {
   const [alertes, setAlertes] = useState<AlerteSecuriteItem[]>([]);
   const [loadingAlertes, setLoadingAlertes] = useState(false);
   const [actionAlerteId, setActionAlerteId] = useState<string | null>(null);
+
+  // Chauffeurs actifs disponibles
+  const chauffeursActifs = (chauffeurs || []).filter((c) => c.actif);
+
+  // Initialisation des chauffeurs sélectionnés par défaut pour le multi
+  useEffect(() => {
+    if (selectedMultiChauffeurIds.length === 0 && chauffeursActifs.length >= 2) {
+      setSelectedMultiChauffeurIds(chauffeursActifs.slice(0, 2).map((c) => c.id));
+    }
+  }, [chauffeursActifs]);
 
   const chargerAlertes = async () => {
     setLoadingAlertes(true);
@@ -112,58 +136,48 @@ export const Sidebar: React.FC = () => {
   const handleResoudreAlerte = async (alerteId: string) => {
     setActionAlerteId(alerteId);
     try {
-      await securiteApi.resoudreAlerte(alerteId, 'Résolu par administrateur depuis le tableau de bord');
+      await securiteApi.resoudreAlerte(alerteId);
       await chargerAlertes();
       await fetchPoubelles();
     } catch (err) {
-      console.error('Erreur résolution alerte:', err);
+      console.error('Erreur acquittement alerte:', err);
     } finally {
       setActionAlerteId(null);
     }
   };
 
-
+  // Détection GPS du siège de l'entreprise (navigateur)
   const detecterPositionReelle = () => {
-    if (!navigator.geolocation) return;
+    if (!('geolocation' in navigator)) {
+      alert("La géolocalisation n'est pas supportée par votre navigateur.");
+      return;
+    }
     setIsDetectingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-        setPositionGpsDetectee(coords);
-        setCoordonneesEntreprise({
-          ...coords,
-          nom: "Siège de l'Entreprise (Votre Position)",
-        });
+        const coords = {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          nom: "Siège Entreprise (Position GPS Réelle)",
+        };
+        setPositionGpsDetectee({ latitude: coords.latitude, longitude: coords.longitude });
+        setCoordonneesEntreprise(coords);
         setIsDetectingGps(false);
       },
       (err) => {
-        console.warn('Géolocalisation refusée:', err);
-        const fallback = { latitude: -1.6742, longitude: 29.2301 };
-        setPositionGpsDetectee(fallback);
-        setCoordonneesEntreprise({
-          ...fallback,
-          nom: 'Siège Entreprise (Goma)',
-        });
+        console.warn('GPS indisponible, coordonnées Goma par défaut:', err);
+        const fallback = {
+          latitude: -1.6742,
+          longitude: 29.2301,
+          nom: "Siège Entreprise (Goma Centre)",
+        };
+        setPositionGpsDetectee({ latitude: fallback.latitude, longitude: fallback.longitude });
+        setCoordonneesEntreprise(fallback);
         setIsDetectingGps(false);
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 6000 }
     );
   };
-
-  useEffect(() => {
-    detecterPositionReelle();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Disparition automatique du message flash de succès après 4 secondes
-  useEffect(() => {
-    if (actionMessage) {
-      const timer = setTimeout(() => {
-        clearActionMessage();
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [actionMessage, clearActionMessage]);
 
   const handleGenererTournee = async () => {
     const departLat =
@@ -180,25 +194,21 @@ export const Sidebar: React.FC = () => {
         : 'Dépôt Central ULPGL';
 
     if (typeGeneration === 'multi') {
-      const activeIds = (chauffeurs || []).filter((c) => c.actif).map((c) => c.id);
-      if (activeIds.length < 2) {
-        await genererTournee({
-          mode: modeRoutage,
-          chauffeur_id: selectedChauffeurId || activeIds[0] || null,
-          depart_latitude: departLat,
-          depart_longitude: departLon,
-          nom_point_depart: nomDepart,
-          exclure_bacs_en_cours: true,
-        });
-      } else {
-        await genererTourneesMulti({
-          chauffeur_ids: activeIds.slice(0, 2),
-          mode: modeRoutage,
-          depart_latitude: departLat,
-          depart_longitude: departLon,
-          nom_point_depart: nomDepart,
-        });
+      const activeIds = chauffeursActifs.map((c) => c.id);
+      const idsToUse = selectedMultiChauffeurIds.length >= 2 ? selectedMultiChauffeurIds : activeIds.slice(0, 2);
+
+      if (idsToUse.length < 2) {
+        alert("Veuillez sélectionner au moins 2 chauffeurs pour le mode multi-véhicules VRP.");
+        return;
       }
+
+      await genererTourneesMulti({
+        chauffeur_ids: idsToUse,
+        mode: modeRoutage,
+        depart_latitude: departLat,
+        depart_longitude: departLon,
+        nom_point_depart: nomDepart,
+      });
     } else {
       await genererTournee({
         mode: modeRoutage,
@@ -219,6 +229,8 @@ export const Sidebar: React.FC = () => {
   const displayedPoubelles =
     filtreEtat === 'a_collecter' ? (poubellesACollecter || []) : (poubelles || []);
 
+  const nbBacsCritiques = (poubellesACollecter || []).length;
+
   return (
     <Paper
       shadow="sm"
@@ -228,6 +240,7 @@ export const Sidebar: React.FC = () => {
         height: 'calc(100vh - 60px)',
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
         backgroundColor: '#ffffff',
         borderRight: '1px solid #e9ecef',
       }}
@@ -246,7 +259,7 @@ export const Sidebar: React.FC = () => {
         </Alert>
       )}
 
-      <Tabs defaultValue="tournee" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+      <Tabs defaultValue="tournee" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <Tabs.List grow mb="xs">
           <Tabs.Tab value="tournee" leftSection={<IconTruck size={15} />}>
             Tournée
@@ -255,9 +268,9 @@ export const Sidebar: React.FC = () => {
             value="bacs"
             leftSection={<IconTrash size={15} />}
             rightSection={
-              (poubellesACollecter || []).length > 0 ? (
+              nbBacsCritiques > 0 ? (
                 <Badge size="xs" color="red" circle>
-                  {(poubellesACollecter || []).length}
+                  {nbBacsCritiques}
                 </Badge>
               ) : undefined
             }
@@ -286,24 +299,24 @@ export const Sidebar: React.FC = () => {
         </Tabs.List>
 
         {/* ========================================================================= */}
-        {/* ONGLET 1 : TOURNÉE & OPTIMISATION                                         */}
+        {/* ONGLET 1 : TOURNÉE & OPTIMISATION MULTI-CHAUFFEURS (VRP)                  */}
         {/* ========================================================================= */}
-        <Tabs.Panel value="tournee" style={{ flex: 1, overflowY: 'auto' }}>
-          <ScrollArea style={{ height: '100%' }} offsetScrollbars>
+        <Tabs.Panel value="tournee" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars scrollbarSize={8}>
             <Stack gap="md" pr="xs">
               <Card withBorder radius="md" p="sm" bg="blue.0">
                 <Title order={5} c="blue.9" mb={4}>
                   Génération d'Itinéraire Optimisé
                 </Title>
                 <Text size="xs" c="dimmed" mb="xs">
-                  Résout le problème du voyageur de commerce (TSP / VRP multi-véhicules) sur les poubelles au seuil critique ($F \ge 80\%$).
+                  Résout le TSP / VRP multi-véhicules sur les poubelles au seuil critique ($F \ge 80\%$).
                 </Text>
 
                 <Stack gap="xs">
                   {/* Choix Mode d'Affectation */}
                   <div>
                     <Text size="xs" fw={600} mb={3}>
-                      Mode d'Affectation Chauffeurs
+                      Mode d'Affectation Véhicules
                     </Text>
                     <SegmentedControl
                       size="xs"
@@ -311,11 +324,75 @@ export const Sidebar: React.FC = () => {
                       value={typeGeneration}
                       onChange={(val: any) => setTypeGeneration(val)}
                       data={[
-                        { label: 'Chauffeur Individuel', value: 'individuelle' },
-                        { label: 'Multi-Chauffeurs VRP (2 Chauffeurs)', value: 'multi' },
+                        { label: '🚛 Camion Unique (TSP)', value: 'individuelle' },
+                        { label: '🚛🚛 Flotte Multi-Camions (VRP)', value: 'multi' },
                       ]}
                     />
                   </div>
+
+                  {/* Configuration Multi-Chauffeurs */}
+                  {typeGeneration === 'multi' && (
+                    <Box p="xs" style={{ backgroundColor: '#ffffff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
+                      <Group justify="space-between" mb={4}>
+                        <Text size="xs" fw={700} c="blue.9">
+                          Chauffeurs mobilisés ({selectedMultiChauffeurIds.length}) :
+                        </Text>
+                        <Group gap={4}>
+                          <Button
+                            size="compact-xs"
+                            variant={selectedMultiChauffeurIds.length === 2 ? 'filled' : 'subtle'}
+                            color="blue"
+                            onClick={() => {
+                              const active = chauffeursActifs.map((c) => c.id);
+                              setSelectedMultiChauffeurIds(active.slice(0, 2));
+                            }}
+                          >
+                            2 Camions
+                          </Button>
+                          <Button
+                            size="compact-xs"
+                            variant={selectedMultiChauffeurIds.length === 3 ? 'filled' : 'subtle'}
+                            color="blue"
+                            onClick={() => {
+                              const active = chauffeursActifs.map((c) => c.id);
+                              setSelectedMultiChauffeurIds(active.slice(0, 3));
+                            }}
+                          >
+                            3 Camions
+                          </Button>
+                          <Button
+                            size="compact-xs"
+                            variant={selectedMultiChauffeurIds.length === chauffeursActifs.length ? 'filled' : 'subtle'}
+                            color="blue"
+                            onClick={() => {
+                              setSelectedMultiChauffeurIds(chauffeursActifs.map((c) => c.id));
+                            }}
+                          >
+                            Tous ({chauffeursActifs.length})
+                          </Button>
+                        </Group>
+                      </Group>
+
+                      <MultiSelect
+                        size="xs"
+                        placeholder="Sélectionner 2, 3 ou plus de chauffeurs..."
+                        data={chauffeursActifs.map((c) => ({
+                          value: c.id,
+                          label: `${c.nom} (${c.telephone || 'Chauffeur'})`,
+                        }))}
+                        value={selectedMultiChauffeurIds}
+                        onChange={setSelectedMultiChauffeurIds}
+                        searchable
+                        clearable
+                      />
+
+                      <Alert color="indigo" variant="light" p="xs" mt="xs">
+                        <Text size="11px">
+                          💡 <b>Algorithme VRP (Balayage Polaire & 2-Opt)</b> : Les <b>{nbBacsCritiques} bacs critiques</b> seront découpés en <b>{selectedMultiChauffeurIds.length || 2} secteurs équilibrés</b> d'environ {Math.ceil(nbBacsCritiques / (selectedMultiChauffeurIds.length || 2))} bacs par camion sans aucun chevauchement.
+                        </Text>
+                      </Alert>
+                    </Box>
+                  )}
 
                   {/* Choix Point de Départ Réel */}
                   <div>
@@ -377,14 +454,6 @@ export const Sidebar: React.FC = () => {
                     />
                   )}
 
-                  {typeGeneration === 'multi' && (
-                    <Alert color="indigo" variant="light" p="xs">
-                      <Text size="11px">
-                        💡 L'algorithme VRP va partitionner l'ensemble des bacs critiques en 2 secteurs complémentaires (Nord/Sud) et créer 2 tournées distinctes sans aucun chevauchement.
-                      </Text>
-                    </Alert>
-                  )}
-
                   <Button
                     onClick={handleGenererTournee}
                     loading={isLoadingTournee}
@@ -395,29 +464,207 @@ export const Sidebar: React.FC = () => {
                     leftSection={<IconRoute size={16} />}
                   >
                     {typeGeneration === 'multi'
-                      ? 'Générer les 2 Tournées Multi-Chauffeurs'
-                      : 'Optimiser la Tournée'}
+                      ? `Générer les ${selectedMultiChauffeurIds.length} Tournées Multi-Chauffeurs VRP`
+                      : 'Optimiser la Tournée (1 Camion)'}
                   </Button>
                 </Stack>
               </Card>
 
-              {/* RÉSULTATS DE LA TOURNÉE ACTIVE */}
-              {tourneeActive ? (
+              {/* ================================================================= */}
+              {/* TABLEAU DE BORD DE LA FLOTTE MULTI-CHAUFFEURS OU TOURNÉE ACTIVE   */}
+              {/* ================================================================= */}
+              {tourneesMultiActives && tourneesMultiActives.length > 1 ? (
+                <Card withBorder radius="md" p="sm" bg="gray.0">
+                  <Group justify="space-between" mb="xs">
+                    <div>
+                      <Title order={5}>Flotte VRP en Mission</Title>
+                      <Text size="xs" c="dimmed">
+                        {tourneesMultiActives.length} camions mobilisés
+                      </Text>
+                    </div>
+                    <Badge color="indigo" size="sm">
+                      VRP Multi-Véhicules
+                    </Badge>
+                  </Group>
+
+                  {/* Sélecteur de vue cartographique */}
+                  <Box mb="xs">
+                    <Text size="xs" fw={700} c="dimmed" mb={4}>
+                      Affichage sur la Carte Mapbox :
+                    </Text>
+                    <Group gap={6}>
+                      <Button
+                        size="compact-xs"
+                        variant={vueTourneeSelectionnee === 'toutes' ? 'filled' : 'outline'}
+                        color="dark"
+                        onClick={() => setVueTourneeSelectionnee('toutes')}
+                      >
+                        🌐 Toute la Flotte
+                      </Button>
+                      {tourneesMultiActives.map((t, idx) => {
+                        const palette = getPaletteChauffeur(idx);
+                        const estActif = vueTourneeSelectionnee === t.id;
+                        return (
+                          <Button
+                            key={t.id}
+                            size="compact-xs"
+                            variant={estActif ? 'filled' : 'light'}
+                            style={{
+                              backgroundColor: estActif ? palette.color : palette.badgeBg,
+                              color: estActif ? '#fff' : palette.badgeText,
+                              borderColor: palette.color,
+                            }}
+                            onClick={() => {
+                              setVueTourneeSelectionnee(t.id);
+                              setTourneeActive(t);
+                            }}
+                          >
+                            C{idx + 1} ({t.chauffeur?.nom?.split(' ')[0] || `Secteur ${idx + 1}`})
+                          </Button>
+                        );
+                      })}
+                    </Group>
+                  </Box>
+
+                  {/* Récapitulatif collectif */}
+                  <Group grow mb="sm">
+                    <Paper withBorder p="xs" ta="center" bg="white">
+                      <Text size="11px" c="dimmed">Bacs Collectés</Text>
+                      <Text fw={700} size="md" c="blue.8">
+                        {tourneesMultiActives.reduce((acc, t) => acc + (t.points?.length || 0), 0)} bacs
+                      </Text>
+                    </Paper>
+                    <Paper withBorder p="xs" ta="center" bg="white">
+                      <Text size="11px" c="dimmed">Distance Flotte</Text>
+                      <Text fw={700} size="md" c="teal.8">
+                        {tourneesMultiActives.reduce((acc, t) => acc + (t.distance_totale || 0), 0).toFixed(1)} km
+                      </Text>
+                    </Paper>
+                    <Paper withBorder p="xs" ta="center" bg="white">
+                      <Text size="11px" c="dimmed">Durée Cumulée</Text>
+                      <Text fw={700} size="md" c="indigo.8">
+                        {tourneesMultiActives.reduce((acc, t) => acc + (t.duree_estimee || 0), 0)} min
+                      </Text>
+                    </Paper>
+                  </Group>
+
+                  {/* Cartes par secteur / Chauffeur */}
+                  <Stack gap="xs">
+                    {tourneesMultiActives.map((t, idx) => {
+                      const palette = getPaletteChauffeur(idx);
+                      const isExpanded = expandedTourneeId === t.id;
+                      const isSelected = vueTourneeSelectionnee === t.id;
+
+                      return (
+                        <Card
+                          key={t.id}
+                          withBorder
+                          p="xs"
+                          radius="md"
+                          bg="white"
+                          style={{
+                            borderLeft: `5px solid ${palette.color}`,
+                            boxShadow: isSelected ? '0 0 0 2px ' + palette.color : undefined,
+                          }}
+                        >
+                          <Group justify="space-between" mb={4}>
+                            <Group gap={6}>
+                              <Badge style={{ backgroundColor: palette.color, color: '#fff' }} size="sm">
+                                Secteur {idx + 1}
+                              </Badge>
+                              <Text fw={700} size="xs">
+                                {t.chauffeur?.nom || 'Chauffeur non assigné'}
+                              </Text>
+                            </Group>
+                            <Badge size="xs" variant="outline" color="gray">
+                              {t.points?.length || 0} bacs
+                            </Badge>
+                          </Group>
+
+                          <Group justify="space-between" mb={6}>
+                            <Text size="11px" c="dimmed">
+                              📏 {(t.distance_totale || 0).toFixed(1)} km — ⏱️ {t.duree_estimee || 0} min
+                            </Text>
+                            <Group gap={4}>
+                              <Button
+                                size="compact-xs"
+                                variant={isSelected ? 'filled' : 'subtle'}
+                                color="blue"
+                                leftSection={<IconEye size={12} />}
+                                onClick={() => {
+                                  setVueTourneeSelectionnee(t.id);
+                                  setTourneeActive(t);
+                                }}
+                              >
+                                Isoler
+                              </Button>
+                              <ActionIcon
+                                size="xs"
+                                variant="subtle"
+                                onClick={() => setExpandedTourneeId(isExpanded ? null : t.id)}
+                              >
+                                {isExpanded ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
+                              </ActionIcon>
+                            </Group>
+                          </Group>
+
+                          {/* Liste déroulante des arrêts ordonnés */}
+                          <Collapse in={isExpanded || isSelected}>
+                            <Box pt={6} style={{ borderTop: '1px dashed #e9ecef' }}>
+                              <Text size="11px" fw={700} c="dimmed" mb={4}>
+                                Ordre de passage 2-Opt :
+                              </Text>
+                              <List spacing={3} size="xs">
+                                {(t.points || []).map((pt) => (
+                                  <List.Item
+                                    key={pt.id}
+                                    icon={
+                                      <Badge
+                                        size="xs"
+                                        circle
+                                        style={{ backgroundColor: palette.color, color: '#fff' }}
+                                      >
+                                        {pt.ordre}
+                                      </Badge>
+                                    }
+                                  >
+                                    <Group justify="space-between" wrap="nowrap">
+                                      <Box
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={() => pt.poubelle && setSelectedPoubelle(pt.poubelle)}
+                                      >
+                                        <Text fw={600} span size="xs">
+                                          {pt.poubelle?.bin_id}
+                                        </Text>{' '}
+                                        <Text size="10px" c="dimmed" span>
+                                          ({pt.poubelle?.localisation || 'Goma'})
+                                        </Text>
+                                      </Box>
+                                      <Badge size="10px" variant="light" color={pt.poubelle?.niveau_remplissage >= 80 ? 'red' : 'teal'}>
+                                        {pt.poubelle?.niveau_remplissage?.toFixed(0)}%
+                                      </Badge>
+                                    </Group>
+                                  </List.Item>
+                                ))}
+                              </List>
+                            </Box>
+                          </Collapse>
+                        </Card>
+                      );
+                    })}
+                  </Stack>
+                </Card>
+              ) : tourneeActive ? (
+                /* Cas Tournée Individuelle */
                 <Card withBorder radius="md" p="sm">
                   <Group justify="space-between" mb="xs">
                     <Title order={5}>Tournée en Cours</Title>
                     <Badge
                       variant="filled"
-                      color={
-                        tourneeActive.mode_calcul === 'routier_mapbox'
-                          ? 'teal'
-                          : 'blue'
-                      }
+                      color={tourneeActive.mode_calcul === 'routier_mapbox' ? 'teal' : 'blue'}
                       size="xs"
                     >
-                      {tourneeActive.mode_calcul === 'routier_mapbox'
-                        ? 'Routier Mapbox'
-                        : 'Haversine 2-Opt'}
+                      {tourneeActive.mode_calcul === 'routier_mapbox' ? 'Routier Mapbox' : 'Haversine 2-Opt'}
                     </Badge>
                   </Group>
 
@@ -514,7 +761,7 @@ export const Sidebar: React.FC = () => {
                               {pt.poubelle?.bin_id || 'Bac'}
                             </Text>{' '}
                             <Text size="11px" c="dimmed" span>
-                              ({pt.poubelle.localisation || 'Sans adresse'})
+                              ({pt.poubelle?.localisation || 'Sans adresse'})
                             </Text>
                           </Box>
                           <Badge size="xs" variant="light" color="gray">
@@ -552,181 +799,138 @@ export const Sidebar: React.FC = () => {
         {/* ========================================================================= */}
         {/* ONGLET 2 : POUBELLES & BACS                                               */}
         {/* ========================================================================= */}
-        <Tabs.Panel value="bacs" style={{ flex: 1, overflowY: 'auto' }}>
-          <Stack gap="xs" pr="xs">
-            <Group justify="space-between" mb="xs">
-              <Button.Group>
-                <Button
-                  size="xs"
-                  variant={filtreEtat === 'tous' ? 'filled' : 'default'}
-                  onClick={() => setFiltreEtat('tous')}
-                >
-                  Tous ({(poubelles || []).length})
-                </Button>
-                <Button
-                  size="xs"
-                  color="red"
-                  variant={filtreEtat === 'a_collecter' ? 'filled' : 'default'}
-                  onClick={() => setFiltreEtat('a_collecter')}
-                >
-                  À Collecter ({(poubellesACollecter || []).length})
-                </Button>
-              </Button.Group>
-            </Group>
+        <Tabs.Panel value="bacs" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <Group justify="space-between" mb="xs" pr="xs">
+            <Button.Group>
+              <Button
+                size="xs"
+                variant={filtreEtat === 'tous' ? 'filled' : 'default'}
+                onClick={() => setFiltreEtat('tous')}
+              >
+                Tous ({(poubelles || []).length})
+              </Button>
+              <Button
+                size="xs"
+                color="red"
+                variant={filtreEtat === 'a_collecter' ? 'filled' : 'default'}
+                onClick={() => setFiltreEtat('a_collecter')}
+              >
+                À Collecter ({nbBacsCritiques})
+              </Button>
+            </Button.Group>
+          </Group>
 
-            <ScrollArea style={{ height: 'calc(100vh - 180px)' }} offsetScrollbars>
-              <Stack gap="xs">
-                {(displayedPoubelles || []).map((p) => {
-                  const isSelected = selectedPoubelle?.id === p.id;
-                  const isCritical = p.niveau_remplissage >= p.seuil_alerte;
+          <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars scrollbarSize={8}>
+            <Stack gap="xs" pr="xs">
+              {(displayedPoubelles || []).map((p) => {
+                const isSelected = selectedPoubelle?.id === p.id;
+                const isCritical = p.niveau_remplissage >= p.seuil_alerte;
 
-                  return (
-                    <Card
-                      key={p.id}
-                      withBorder
-                      p="xs"
-                      radius="sm"
-                      style={{
-                        cursor: 'pointer',
-                        borderColor: isSelected ? '#1c7ed6' : isCritical ? '#fa5252' : undefined,
-                        backgroundColor: isSelected ? '#f1f7ff' : undefined,
-                      }}
-                      onClick={() => setSelectedPoubelle(p)}
-                    >
-                      <Group justify="space-between" mb={4}>
-                        <Group gap="xs">
-                          <Text fw={700} size="sm">
-                            {p.bin_id}
-                          </Text>
-                          <Badge
-                            size="xs"
-                            color={isCritical ? 'red' : p.niveau_remplissage >= 50 ? 'orange' : 'teal'}
-                          >
-                            {p.niveau_remplissage.toFixed(0)}%
-                          </Badge>
-                        </Group>
-
-                        {p.noeud?.tension_batterie && (
-                          <Group gap={4}>
-                            <IconBolt size={12} color="#f59f00" />
-                            <Text size="11px" c="dimmed">
-                              {p.noeud.tension_batterie.toFixed(1)}V
-                            </Text>
-                          </Group>
-                        )}
+                return (
+                  <Card
+                    key={p.id}
+                    withBorder
+                    p="xs"
+                    radius="sm"
+                    style={{
+                      cursor: 'pointer',
+                      borderColor: isSelected ? '#1c7ed6' : isCritical ? '#fa5252' : undefined,
+                      backgroundColor: isSelected ? '#f1f7ff' : undefined,
+                    }}
+                    onClick={() => setSelectedPoubelle(p)}
+                  >
+                    <Group justify="space-between" mb={4}>
+                      <Group gap="xs">
+                        <Text fw={700} size="sm">
+                          {p.bin_id}
+                        </Text>
+                        <Badge
+                          size="xs"
+                          color={isCritical ? 'red' : p.niveau_remplissage >= 50 ? 'orange' : 'teal'}
+                        >
+                          {p.niveau_remplissage.toFixed(0)}%
+                        </Badge>
                       </Group>
 
-                      <Text size="xs" c="dimmed" lineClamp={1} mb={6}>
-                        {p.localisation || 'Localisation non renseignée'}
-                      </Text>
-
-                      <Progress
-                        value={p.niveau_remplissage}
-                        color={isCritical ? 'red' : p.niveau_remplissage >= 50 ? 'orange' : 'blue'}
-                        size="xs"
-                        radius="xl"
-                      />
-
-                      {/* Code Plaque & Statut de Sécurité & Batterie */}
-                      <Group justify="space-between" mt={8} mb={4}>
+                      {p.noeud?.tension_batterie && (
                         <Group gap={4}>
-                          {p.code_plaque && (
-                            <Badge size="xs" variant="outline" color="gray">
-                              {p.code_plaque}
-                            </Badge>
-                          )}
-                          <Badge
-                            size="xs"
-                            color={
-                              p.statut_securite === 'suspicion_vol'
-                                ? 'red'
-                                : p.statut_securite === 'en_demenagement'
-                                ? 'grape'
-                                : p.statut_securite === 'maintenance_requise'
-                                ? 'orange'
-                                : 'teal'
-                            }
-                            variant="light"
-                          >
-                            {p.statut_securite === 'suspicion_vol'
-                              ? '⚠️ Vol'
-                              : p.statut_securite === 'en_demenagement'
-                              ? '📦 Déménagement'
-                              : p.statut_securite === 'maintenance_requise'
-                              ? '🛠️ Panne'
-                              : '🛡️ Sécurisé'}
-                          </Badge>
+                          <IconBolt size={12} color="#f59f00" />
+                          <Text size="11px" c="dimmed">
+                            {p.noeud.tension_batterie.toFixed(1)}V
+                          </Text>
                         </Group>
+                      )}
+                    </Group>
 
-                        {p.batterie_pct != null && (
-                          <Badge
-                            size="xs"
-                            color={p.batterie_pct < 20 ? 'red' : p.batterie_pct < 50 ? 'yellow' : 'teal'}
-                            variant="subtle"
-                          >
-                            🔋 {p.batterie_pct}%
-                          </Badge>
-                        )}
+                    <Text size="xs" c="dimmed" lineClamp={1} mb={6}>
+                      {p.localisation || 'Localisation non renseignée'}
+                    </Text>
+
+                    <Progress
+                      value={p.niveau_remplissage}
+                      color={isCritical ? 'red' : p.niveau_remplissage >= 50 ? 'orange' : 'teal'}
+                      size="xs"
+                      radius="xl"
+                      mb={6}
+                    />
+
+                    {/* Actions laser, déménagement et public */}
+                    <Group justify="space-between" mt={4}>
+                      <Group gap={6}>
+                        <Button
+                          size="compact-xs"
+                          variant="light"
+                          color="dark"
+                          leftSection={<IconQrcode size={12} />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPoubellePlaque(p);
+                          }}
+                        >
+                          Plaque Laser
+                        </Button>
+
+                        <Button
+                          size="compact-xs"
+                          variant="light"
+                          color="grape"
+                          leftSection={<IconTruckDelivery size={12} />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPoubelleDemenagement(p);
+                          }}
+                        >
+                          Déménagement
+                        </Button>
                       </Group>
 
-                      {/* Actions Rapides Plaque Laser / Déménagement / Portail Citoyen */}
-                      <Group gap={6} mt={6} justify="flex-end" onClick={(e) => e.stopPropagation()}>
-                        <Tooltip label="Plaque Métallique Laser QR (80x80mm)">
-                          <Button
-                            size="compact-xs"
-                            variant="light"
-                            color="blue"
-                            leftSection={<IconQrcode size={12} />}
-                            onClick={() => setPoubellePlaque(p)}
-                          >
-                            Plaque
-                          </Button>
-                        </Tooltip>
-
-                        <Tooltip label="Déclarer un Déménagement de Ménage">
-                          <Button
-                            size="compact-xs"
-                            variant="light"
-                            color="grape"
-                            leftSection={<IconTruckDelivery size={12} />}
-                            onClick={() => setPoubelleDemenagement(p)}
-                          >
-                            Déménager
-                          </Button>
-                        </Tooltip>
-
-                        <Tooltip label="Ouvrir le Portail Citoyen Public">
-                          <ActionIcon
-                            size="xs"
-                            variant="subtle"
-                            color="gray"
-                            onClick={() =>
-                              window.open(`/bac/${p.code_plaque || p.bin_id}`, '_blank')
-                            }
-                          >
-                            <IconExternalLink size={12} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Card>
-                  );
-                })}
-
-                {(displayedPoubelles || []).length === 0 && (
-                  <Text size="xs" c="dimmed" ta="center" py="xl">
-                    Aucun bac ne correspond à ce filtre.
-                  </Text>
-                )}
-              </Stack>
-            </ScrollArea>
-          </Stack>
+                      {p.code_plaque && (
+                        <ActionIcon
+                          size="sm"
+                          variant="subtle"
+                          color="blue"
+                          title="Voir le portail citoyen public"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            window.open(`/bac/${p.code_plaque}`, '_blank');
+                          }}
+                        >
+                          <IconExternalLink size={14} />
+                        </ActionIcon>
+                      )}
+                    </Group>
+                  </Card>
+                );
+              })}
+            </Stack>
+          </ScrollArea>
         </Tabs.Panel>
 
         {/* ========================================================================= */}
-        {/* ONGLET 3 : HISTORIQUE                                                     */}
+        {/* ONGLET 3 : HISTORIQUE DES TOURNÉES                                        */}
         {/* ========================================================================= */}
-        <Tabs.Panel value="historique" style={{ flex: 1, overflowY: 'auto' }}>
-          <ScrollArea style={{ height: 'calc(100vh - 140px)' }} offsetScrollbars>
+        <Tabs.Panel value="historique" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars scrollbarSize={8}>
             <Stack gap="xs" pr="xs">
               {(tournees || []).map((t) => {
                 const isSelected = tourneeActive?.id === t.id;
@@ -748,82 +952,80 @@ export const Sidebar: React.FC = () => {
                     style={{
                       cursor: 'pointer',
                       borderColor: isSelected ? '#1c7ed6' : estVol ? '#fa5252' : undefined,
-                      backgroundColor: isSelected ? '#f1f7ff' : estVol ? '#fff5f5' : undefined,
+                      backgroundColor: isSelected ? '#f8f9fa' : undefined,
                     }}
-                    onClick={() => setTourneeActive(t)}
+                    onClick={() => {
+                      setTourneeActive(t);
+                      setVueTourneeSelectionnee(t.id);
+                    }}
                   >
                     <Group justify="space-between" mb={4}>
-                      <Group gap={6}>
-                        <Text fw={700} size="xs" c="dark.9">
-                          {t.date}
-                        </Text>
-                        <Badge
-                          size="xs"
-                          color={t.statut === 'terminee' ? 'teal' : t.statut === 'en_cours' ? 'orange' : 'blue'}
-                        >
-                          {t.statut.toUpperCase()}
-                        </Badge>
-                      </Group>
-
-                      {estVol ? (
-                        <Badge size="xs" color="red" variant="filled">
-                          🚨 Vol Signalé
-                        </Badge>
-                      ) : aIncidents ? (
-                        <Badge size="xs" color="orange" variant="light">
-                          ⚠️ Incident
-                        </Badge>
-                      ) : t.statut === 'terminee' ? (
-                        <Badge size="xs" color="teal" variant="light">
-                          ✓ Sans incident
-                        </Badge>
-                      ) : null}
-                    </Group>
-
-                    <Group justify="space-between" mb={4}>
-                      <Text size="xs" c="dimmed">
-                        {collectes}/{totalPts} bacs • {t.distance_totale != null ? `${t.distance_totale.toFixed(1)} km` : '0 km'}
+                      <Text fw={700} size="sm">
+                        Tournée du {t.date}
                       </Text>
-                      {t.chauffeur ? (
-                        <Text size="xs" fw={600} c="blue.7">
-                          👤 {t.chauffeur.nom}
-                        </Text>
-                      ) : (
-                        <Text size="xs" c="dimmed">Non assigné</Text>
-                      )}
+                      <Badge
+                        size="xs"
+                        color={
+                          t.statut === 'terminee'
+                            ? 'teal'
+                            : t.statut === 'en_cours'
+                            ? 'orange'
+                            : 'blue'
+                        }
+                      >
+                        {t.statut.replace('_', ' ').toUpperCase()}
+                      </Badge>
                     </Group>
 
-                    {/* Extrait d'incident si présent */}
+                    <Text size="xs" c="dimmed">
+                      Chauffeur : <b>{t.chauffeur?.nom || 'Non assigné'}</b>
+                    </Text>
+
+                    <Group justify="space-between" mt={4}>
+                      <Text size="11px" c="dimmed">
+                        Distance : {t.distance_totale ? `${t.distance_totale.toFixed(1)} km` : '—'}
+                      </Text>
+                      <Text size="11px" c="dimmed">
+                        Durée : {t.duree_estimee ? `${t.duree_estimee} min` : '—'}
+                      </Text>
+                      <Text size="11px" fw={600} c={collectes === totalPts && totalPts > 0 ? 'teal.7' : 'dark.5'}>
+                        {collectes}/{totalPts} collectés
+                      </Text>
+                    </Group>
+
+                    {/* Alerte si incident ou vol survenu sur le terrain */}
                     {aIncidents && (
-                      <Paper p={4} px={6} mb={6} radius="xs" bg={estVol ? 'red.1' : 'orange.1'}>
-                        <Text size="11px" c={estVol ? 'red.9' : 'orange.9'} lineClamp={1}>
+                      <Alert
+                        color={estVol ? 'red' : 'yellow'}
+                        variant="light"
+                        p={6}
+                        mt={6}
+                        icon={<IconAlertTriangle size={14} />}
+                      >
+                        <Text size="11px" fw={600}>
                           {t.incidents}
                         </Text>
-                      </Paper>
+                      </Alert>
                     )}
 
-                    <Button
-                      size="compact-xs"
-                      variant="light"
-                      color="blue"
-                      fullWidth
-                      leftSection={<IconFileText size={12} />}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setTourneeDebriefing(t);
-                      }}
-                    >
-                      Consulter le Rapport de Mission
-                    </Button>
+                    {/* Bouton de débriefing officiel du superviseur */}
+                    <Group justify="flex-end" mt={6}>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        color="blue"
+                        leftSection={<IconFileText size={12} />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTourneeDebriefing(t);
+                        }}
+                      >
+                        Rapport de Mission
+                      </Button>
+                    </Group>
                   </Card>
                 );
               })}
-
-              {(tournees || []).length === 0 && (
-                <Text size="xs" c="dimmed" ta="center" py="xl">
-                  Aucun historique de tournée disponible.
-                </Text>
-              )}
             </Stack>
           </ScrollArea>
         </Tabs.Panel>
@@ -831,8 +1033,8 @@ export const Sidebar: React.FC = () => {
         {/* ========================================================================= */}
         {/* ONGLET 4 : CHAUFFEURS                                                     */}
         {/* ========================================================================= */}
-        <Tabs.Panel value="equipe" style={{ flex: 1, overflowY: 'auto' }}>
-          <ScrollArea style={{ height: 'calc(100vh - 140px)' }} offsetScrollbars>
+        <Tabs.Panel value="equipe" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars scrollbarSize={8}>
             <Stack gap="xs" pr="xs">
               {(chauffeurs || []).map((c) => {
                 let badgeColor = 'teal';
@@ -862,72 +1064,50 @@ export const Sidebar: React.FC = () => {
                     radius="md"
                     style={{
                       cursor: 'pointer',
-                      transition: 'transform 0.1s ease, border-color 0.15s ease',
+                      borderLeft: `4px solid ${badgeColor === 'teal' ? '#20c997' : badgeColor === 'orange' ? '#fd7e14' : '#fa5252'}`,
                     }}
                     onClick={() => setChauffeurDetail(c)}
                   >
                     <Group justify="space-between" mb={4}>
                       <Group gap="xs">
-                        <Box
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: '50%',
-                            backgroundColor: '#e7f5ff',
-                            color: '#1971c2',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: 12,
-                          }}
-                        >
+                        <Avatar color="blue" radius="xl" size="sm">
                           {c.nom.charAt(0)}
-                        </Box>
+                        </Avatar>
                         <div>
-                          <Text fw={700} size="xs" c="#0f172a">
+                          <Text fw={700} size="sm">
                             {c.nom}
                           </Text>
-                          <Text size="10px" c="dimmed">
-                            {c.numero_permis ? `Permis : ${c.numero_permis}` : c.email}
+                          <Text size="11px" c="dimmed">
+                            Permis: {c.numero_permis || 'Non renseigné'}
                           </Text>
                         </div>
                       </Group>
-                      <Badge size="xs" color={badgeColor} variant="filled">
+                      <Badge size="xs" color={badgeColor}>
                         {badgeLabel}
                       </Badge>
                     </Group>
 
-                    <Divider my={4} opacity={0.6} />
-
-                    <Group justify="space-between" wrap="nowrap">
+                    <Group justify="space-between" mt={4}>
                       <Group gap={4}>
-                        <IconPhone size={12} color="#1c7ed6" />
-                        <Text size="11px" fw={600} c="blue.8">
+                        <IconPhone size={12} color="gray" />
+                        <Text size="11px" c="dimmed">
                           {c.telephone || 'Sans tél'}
                         </Text>
                       </Group>
-
-                      <Group gap="xs">
+                      <Group gap={6}>
+                        <Badge size="xs" variant="outline" color="blue">
+                          {c.total_tournees || 0} tournées
+                        </Badge>
                         {(c.nb_retards || 0) > 0 && (
-                          <Badge size="xs" variant="light" color="orange">
-                            {c.nb_retards} retard{c.nb_retards! > 1 ? 's' : ''}
+                          <Badge size="xs" variant="outline" color="red">
+                            {c.nb_retards} retards
                           </Badge>
                         )}
-                        <Text size="10px" c="dimmed">
-                          {c.total_tournees || 0} tournées
-                        </Text>
                       </Group>
                     </Group>
                   </Card>
                 );
               })}
-
-              {(chauffeurs || []).length === 0 && (
-                <Text size="xs" c="dimmed" ta="center" py="xl">
-                  Aucun chauffeur enregistré pour le moment. Cliquez sur « Chauffeur » dans l'en-tête pour en créer un.
-                </Text>
-              )}
             </Stack>
           </ScrollArea>
         </Tabs.Panel>
@@ -935,107 +1115,104 @@ export const Sidebar: React.FC = () => {
         {/* ========================================================================= */}
         {/* ONGLET 5 : ALERTES DE SÉCURITÉ & VOL                                     */}
         {/* ========================================================================= */}
-        <Tabs.Panel value="alertes" style={{ flex: 1, overflowY: 'auto' }}>
-          <Stack gap="xs" pr="xs">
-            <Group justify="space-between" mb="xs">
-              <Text size="xs" fw={700} c="dimmed">
-                Alertes Systèmes ({alertes.length})
-              </Text>
-              <Button
-                size="compact-xs"
-                variant="subtle"
-                leftSection={<IconRefresh size={12} />}
-                onClick={chargerAlertes}
-                loading={loadingAlertes}
-              >
-                Actualiser
-              </Button>
-            </Group>
+        <Tabs.Panel value="alertes" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <Group justify="space-between" mb="xs" pr="xs">
+            <Text size="xs" fw={700} c="dimmed">
+              Alertes Systèmes ({alertes.length})
+            </Text>
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              leftSection={<IconRefresh size={12} />}
+              onClick={chargerAlertes}
+              loading={loadingAlertes}
+            >
+              Actualiser
+            </Button>
+          </Group>
 
-            <ScrollArea style={{ height: 'calc(100vh - 180px)' }} offsetScrollbars>
-              <Stack gap="xs">
-                {alertes.map((a) => {
-                  const estActive = a.statut === 'ACTIVE';
-                  return (
-                    <Card
-                      key={a.id}
-                      withBorder
-                      p="xs"
-                      radius="sm"
-                      style={{
-                        borderColor: estActive ? '#fa5252' : '#ced4da',
-                        backgroundColor: estActive ? '#fff5f5' : '#f8f9fa',
-                      }}
-                    >
-                      <Group justify="space-between" mb={4}>
-                        <Group gap={6}>
-                          <Badge
-                            size="xs"
-                            color={estActive ? 'red' : 'gray'}
-                            variant="filled"
-                          >
-                            {a.type_alerte}
-                          </Badge>
-                          {a.poubelle?.code_plaque && (
-                            <Badge size="xs" variant="outline" color="dark">
-                              {a.poubelle.code_plaque}
-                            </Badge>
-                          )}
-                        </Group>
-
-                        <Badge size="xs" color={estActive ? 'red' : 'teal'}>
-                          {a.statut}
+          <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars scrollbarSize={8}>
+            <Stack gap="xs" pr="xs">
+              {alertes.map((a) => {
+                const estActive = a.statut === 'ACTIVE';
+                return (
+                  <Card
+                    key={a.id}
+                    withBorder
+                    p="xs"
+                    radius="sm"
+                    style={{
+                      borderColor: estActive ? '#fa5252' : '#ced4da',
+                      backgroundColor: estActive ? '#fff5f5' : '#f8f9fa',
+                    }}
+                  >
+                    <Group justify="space-between" mb={4}>
+                      <Group gap={6}>
+                        <Badge
+                          size="xs"
+                          color={estActive ? 'red' : 'gray'}
+                          variant="filled"
+                        >
+                          {a.type_alerte}
                         </Badge>
-                      </Group>
-
-                      {a.poubelle && (
-                        <Text size="xs" fw={600} c="dark.7">
-                          Bac {a.poubelle.bin_id} ({a.poubelle.localisation || 'Goma'})
-                        </Text>
-                      )}
-
-                      {a.distance_ecart_metres != null && (
-                        <Text size="xs" c="red.8" fw={600}>
-                          Écart spatial : {a.distance_ecart_metres.toFixed(1)} mètres
-                        </Text>
-                      )}
-
-                      {a.details && (
-                        <Text size="11px" c="dimmed" mt={2} mb={6}>
-                          {a.details}
-                        </Text>
-                      )}
-
-                      <Group justify="space-between" align="center" mt={4}>
-                        <Text size="10px" c="dimmed">
-                          {new Date(a.date_alerte).toLocaleString()}
-                        </Text>
-
-                        {estActive && (
-                          <Button
-                            size="compact-xs"
-                            color="teal"
-                            variant="light"
-                            leftSection={<IconCheck size={12} />}
-                            loading={actionAlerteId === a.id}
-                            onClick={() => handleResoudreAlerte(a.id)}
-                          >
-                            Acquitter
-                          </Button>
+                        {a.poubelle?.code_plaque && (
+                          <Badge size="xs" variant="outline" color="dark">
+                            {a.poubelle.code_plaque}
+                          </Badge>
                         )}
                       </Group>
-                    </Card>
-                  );
-                })}
 
-                {alertes.length === 0 && (
-                  <Text size="xs" c="dimmed" ta="center" py="xl">
-                    Aucune alerte de sécurité. Tous les bacs sont sécurisés.
-                  </Text>
-                )}
-              </Stack>
-            </ScrollArea>
-          </Stack>
+                      <Badge size="xs" color={estActive ? 'red' : 'teal'}>
+                        {a.statut}
+                      </Badge>
+                    </Group>
+
+                    {a.poubelle && (
+                      <Text size="xs" fw={600} c="dark.7">
+                        Bac {a.poubelle.bin_id} ({a.poubelle.localisation || 'Goma'})
+                      </Text>
+                    )}
+
+                    {a.distance_ecart_metres != null && (
+                      <Text size="11px" c="red.8" fw={700} mt={2}>
+                        🚨 Écart mesuré : {a.distance_ecart_metres.toFixed(1)} mètres de la parcelle
+                      </Text>
+                    )}
+
+                    {a.details && (
+                      <Text size="11px" c="dimmed" mt={2}>
+                        {a.details}
+                      </Text>
+                    )}
+
+                    <Group justify="space-between" mt={8}>
+                      <Text size="10px" c="dimmed">
+                        {new Date(a.date_alerte).toLocaleString()}
+                      </Text>
+
+                      {estActive && (
+                        <Button
+                          size="compact-xs"
+                          color="teal"
+                          leftSection={<IconCheck size={12} />}
+                          loading={actionAlerteId === a.id}
+                          onClick={() => handleResoudreAlerte(a.id)}
+                        >
+                          Acquitter
+                        </Button>
+                      )}
+                    </Group>
+                  </Card>
+                );
+              })}
+
+              {alertes.length === 0 && (
+                <Text size="xs" c="dimmed" ta="center" py="xl">
+                  Aucune alerte de sécurité active. Tout est en ordre.
+                </Text>
+              )}
+            </Stack>
+          </ScrollArea>
         </Tabs.Panel>
       </Tabs>
 
@@ -1073,4 +1250,3 @@ export const Sidebar: React.FC = () => {
     </Paper>
   );
 };
-

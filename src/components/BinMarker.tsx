@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { Marker, Popup } from 'react-map-gl/mapbox';
 import type { Poubelle } from '../types';
 import { Text, Badge, Stack, Progress, Group, Box, Divider } from '@mantine/core';
-import { IconTrash, IconCpu } from '@tabler/icons-react';
+import { IconTrash, IconCpu, IconTruck } from '@tabler/icons-react';
 
 interface BinMarkerProps {
   bin: Poubelle;
   orderNumber?: number;
+  orderColor?: string;
+  sectorLabel?: string;
+  chauffeurNom?: string;
   isSelected?: boolean;
   onClick: () => void;
 }
@@ -14,6 +17,9 @@ interface BinMarkerProps {
 export const BinMarker: React.FC<BinMarkerProps> = ({
   bin,
   orderNumber,
+  orderColor,
+  sectorLabel,
+  chauffeurNom,
   isSelected,
   onClick,
 }) => {
@@ -28,6 +34,8 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
   } else if (niveau >= 50) {
     bgColor = '#fd7e14'; // Orange (vigilance)
   }
+
+  const badgeColor = orderColor || '#1971c2';
 
   return (
     <>
@@ -46,24 +54,25 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
             position: 'relative',
             cursor: 'pointer',
             zIndex: orderNumber !== undefined ? 60 : 10,
-            transform: isSelected ? 'scale(1.25)' : 'scale(1)',
+            transform: isSelected ? 'scale(1.28)' : 'scale(1)',
             transition: 'transform 0.2s ease',
           }}
         >
-          {/* Badge d'ordre si dans la tournée active */}
+          {/* Badge d'ordre avec couleur sectorielle du camion assigné */}
           {orderNumber !== undefined && (
             <div
               style={{
                 position: 'absolute',
                 top: -10,
                 right: -10,
-                backgroundColor: '#1971c2',
+                backgroundColor: badgeColor,
                 color: '#fff',
                 fontSize: 11,
                 fontWeight: 900,
-                width: 22,
+                minWidth: 22,
                 height: 22,
-                borderRadius: '50%',
+                padding: '0 4px',
+                borderRadius: 11,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -72,7 +81,7 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
                 zIndex: 70,
               }}
             >
-              {orderNumber}
+              #{orderNumber}
             </div>
           )}
 
@@ -86,7 +95,7 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
               border: isSelected
                 ? '3px solid #1864ab'
                 : orderNumber !== undefined
-                ? '2.5px solid #1971c2'
+                ? `2.5px solid ${badgeColor}`
                 : '2px solid white',
               boxShadow: isCritical
                 ? '0 0 12px rgba(250, 82, 82, 0.8)'
@@ -114,12 +123,12 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
           closeOnClick={false}
           style={{ zIndex: 1000 }}
         >
-          <Stack gap={6} p={4} style={{ minWidth: 200 }}>
+          <Stack gap={6} p={4} style={{ minWidth: 220 }}>
             <Group justify="space-between" wrap="nowrap">
               <Group gap={6}>
                 <IconTrash size={16} color={bgColor} />
                 <Text fw={700} size="sm">
-                  {bin.bin_id}
+                  {bin.bin_id} {bin.code_plaque ? `(${bin.code_plaque})` : ''}
                 </Text>
               </Group>
               <Badge size="xs" color={isCritical ? 'red' : 'teal'}>
@@ -128,8 +137,25 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
             </Group>
 
             <Text size="xs" c="dimmed" lineClamp={2}>
-              {bin.localisation || 'Emplacement résidentiel non précisé'}
+              {bin.localisation || 'Goma'}
             </Text>
+
+            {/* Affectation VRP */}
+            {orderNumber !== undefined && (
+              <Box p={6} style={{ backgroundColor: '#f1f3f5', borderRadius: 6 }}>
+                <Group gap={6} justify="space-between">
+                  <Group gap={4}>
+                    <IconTruck size={14} color={badgeColor} />
+                    <Text size="11px" fw={700} style={{ color: badgeColor }}>
+                      {chauffeurNom ? `Camion : ${chauffeurNom}` : (sectorLabel || 'Camion Assigné')}
+                    </Text>
+                  </Group>
+                  <Badge size="xs" style={{ backgroundColor: badgeColor, color: '#fff' }}>
+                    Arrêt #{orderNumber}
+                  </Badge>
+                </Group>
+              </Box>
+            )}
 
             <Box mt={4}>
               <Group justify="space-between" mb={2}>

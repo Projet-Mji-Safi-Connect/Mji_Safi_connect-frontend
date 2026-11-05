@@ -58,20 +58,25 @@ export const ModalSimulationMesure: React.FC<ModalSimulationMesureProps> = ({
 
   const options = (poubelles || []).map((p) => ({
     value: p.bin_id,
-    label: `${p.bin_id} (${p.localisation || 'Sans nom'}) — Actuel: ${p.niveau_remplissage.toFixed(0)}%`,
+    label: `${p.bin_id} (${p.localisation || 'Goma'}) — Actuel: ${p.niveau_remplissage.toFixed(0)}%`,
   }));
+
+  const appliquerPreset = (nouveauNiveau: number, nouvelleDist: number) => {
+    setNiveau(nouveauNiveau);
+    setDistance(nouvelleDist);
+  };
 
   return (
     <Modal
       opened={opened}
       onClose={onClose}
-      title={<Text fw={700}>Simulation Télémétrie LoRaWAN (Passerelle)</Text>}
+      title={<Text fw={700}>Simulation Télémétrie LoRaWAN (Passerelle IoT)</Text>}
       size="sm"
     >
       <form onSubmit={handleSubmit}>
         <Stack gap="sm">
           <Text size="xs" c="dimmed">
-            Simule l'envoi d'une trame radio décodée par la passerelle Raspberry Pi vers l'endpoint <code>POST /mesures</code>.
+            Simule l'envoi d'une trame radio ultrasonique/ToF captée par le nœud IoT ESP32/Heltec vers l'endpoint <code>POST /mesures</code>.
           </Text>
 
           <Select
@@ -84,13 +89,46 @@ export const ModalSimulationMesure: React.FC<ModalSimulationMesureProps> = ({
             nothingFoundMessage="Aucune poubelle enregistrée"
           />
 
+          {/* Raccourcis de simulation rapide */}
+          <Box>
+            <Text size="11px" fw={600} c="dimmed" mb={4}>
+              Scénarios Rapides :
+            </Text>
+            <Group gap={6}>
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="red"
+                onClick={() => appliquerPreset(95, 50)}
+              >
+                🚨 Débordement (95%)
+              </Button>
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="orange"
+                onClick={() => appliquerPreset(82, 180)}
+              >
+                ⚠️ Seuil Critique (82%)
+              </Button>
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="teal"
+                onClick={() => appliquerPreset(5, 950)}
+              >
+                ✅ Bac Vidé (5%)
+              </Button>
+            </Group>
+          </Box>
+
           <Box mt="xs">
             <Group justify="space-between" mb={4}>
               <Text size="sm" fw={500}>
                 Niveau de Remplissage F (%)
               </Text>
               <Badge color={niveau >= 80 ? 'red' : 'teal'}>
-                {niveau}% {niveau >= 80 ? '(Déclenche Alerte)' : '(Normal)'}
+                {niveau}% {niveau >= 80 ? '(Seuil Critique)' : '(Normal)'}
               </Badge>
             </Group>
             <Slider
@@ -101,7 +139,7 @@ export const ModalSimulationMesure: React.FC<ModalSimulationMesureProps> = ({
               marks={[
                 { value: 0, label: '0%' },
                 { value: 50, label: '50%' },
-                { value: 80, label: '80% (Seuil)' },
+                { value: 80, label: '80%' },
                 { value: 100, label: '100%' },
               ]}
               color={niveau >= 80 ? 'red' : 'blue'}
@@ -110,8 +148,8 @@ export const ModalSimulationMesure: React.FC<ModalSimulationMesureProps> = ({
 
           <Group grow mt="sm">
             <NumberInput
-              label="Distance ToF (mm)"
-              description="Distance surface déchets"
+              label="Distance Capteur-Déchets (mm)"
+              description="Mesure télémétrique"
               value={distance}
               onChange={setDistance}
               min={0}

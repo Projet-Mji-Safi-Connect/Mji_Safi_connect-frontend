@@ -23,11 +23,14 @@ import {
   IconTrash,
   IconCpu,
   IconFocusCentered,
+  Icon3dCubeSphere,
+  IconZoomIn,
 } from '@tabler/icons-react';
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
 import RouteLayer from './RouteLayer';
 import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS } from '../data/gomaBoundary';
+import { getPaletteChauffeur } from '../utils/colors';
 
 // Coordonnées du Dépôt Central (ULPGL Goma)
 const DEPOT_COORDS = {
@@ -38,8 +41,17 @@ const DEPOT_COORDS = {
 
 const MapContainer: React.FC = () => {
   const mapRef = useRef<MapRef>(null);
-  const { poubelles, selectedPoubelle, setSelectedPoubelle, tourneeActive, coordonneesEntreprise } = useAppStore();
+  const {
+    poubelles,
+    selectedPoubelle,
+    setSelectedPoubelle,
+    tourneeActive,
+    tourneesMultiActives,
+    vueTourneeSelectionnee,
+    coordonneesEntreprise,
+  } = useAppStore();
   const [showDepotPopup, setShowDepotPopup] = useState(false);
+  const [is3D, setIs3D] = useState(false);
 
   // Point de départ réel et dynamique (Siège de l'entreprise ou Dépôt)
   const departureCoords = React.useMemo(() => {
@@ -88,12 +100,13 @@ const MapContainer: React.FC = () => {
     if (selectedPoubelle && mapRef.current) {
       mapRef.current.flyTo({
         center: [selectedPoubelle.longitude, selectedPoubelle.latitude],
-        zoom: 17.5, // Zoom précis au niveau appartement / bâtiment
+        zoom: 18.5, // Zoom très précis au niveau bâtiment / parcelle
+        pitch: is3D ? 60 : 0,
         duration: 1500,
         essential: true,
       });
     }
-  }, [selectedPoubelle]);
+  }, [selectedPoubelle, is3D]);
 
   // Recadrer sur toute la ville de Goma
   const handleRecadrerGoma = () => {
@@ -101,23 +114,73 @@ const MapContainer: React.FC = () => {
       mapRef.current.flyTo({
         center: [29.2228, -1.6792],
         zoom: 13.5,
+        pitch: 0,
+        bearing: 0,
+        duration: 1200,
+      });
+      setIs3D(false);
+    }
+  };
+
+  // Zoom direct HD Bâtiments et Routes
+  const handleZoomBatimentsHD = () => {
+    if (mapRef.current) {
+      mapRef.current.flyTo({
+        zoom: 18.5,
+        pitch: is3D ? 60 : 0,
         duration: 1200,
       });
     }
   };
 
-  // Création d'un dictionnaire d'ordre de passage pour les poubelles
-  const ordrePointsMap = React.useMemo(() => {
-    const dict: Record<string, number> = {};
-    if (tourneeActive && tourneeActive.points) {
-      tourneeActive.points.forEach((point) => {
-        if (point.poubelle && point.poubelle.id) {
-          dict[point.poubelle.id] = point.ordre;
-        }
+  // Basculer vue 3D isométrique avec extrusion des bâtiments
+  const handleToggle3D = () => {
+    const next3D = !is3D;
+    setIs3D(next3D);
+    if (mapRef.current) {
+      mapRef.current.easeTo({
+        pitch: next3D ? 60 : 0,
+        bearing: next3D ? -20 : 0,
+        duration: 1000,
       });
     }
+  };
+
+  // Dictionnaire enrichi associant chaque poubelle à son ordre de passage, couleur de camion et chauffeur
+  const binRouteInfoMap = React.useMemo(() => {
+    const dict: Record<
+      string,
+      { orderNumber: number; color: string; chauffeurNom?: string; sectorLabel?: string }
+    > = {};
+
+    let tourneesConcernees: any[] = [];
+    if (vueTourneeSelectionnee === 'toutes' && tourneesMultiActives && tourneesMultiActives.length > 0) {
+      tourneesConcernees = tourneesMultiActives;
+    } else if (vueTourneeSelectionnee && vueTourneeSelectionnee !== 'toutes') {
+      const cible = (tourneesMultiActives || []).find((t) => t.id === vueTourneeSelectionnee);
+      tourneesConcernees = cible ? [cible] : (tourneeActive ? [tourneeActive] : []);
+    } else if (tourneeActive) {
+      tourneesConcernees = [tourneeActive];
+    }
+
+    tourneesConcernees.forEach((t, idx) => {
+      const palette = getPaletteChauffeur(idx);
+      if (t.points) {
+        t.points.forEach((point: any) => {
+          if (point.poubelle && point.poubelle.id) {
+            dict[point.poubelle.id] = {
+              orderNumber: point.ordre,
+              color: palette.color,
+              chauffeurNom: t.chauffeur?.nom,
+              sectorLabel: `Secteur ${idx + 1}`,
+            };
+          }
+        });
+      }
+    });
+
     return dict;
-  }, [tourneeActive]);
+  }, [tourneeActive, tourneesMultiActives, vueTourneeSelectionnee]);
 
   const handleSaveToken = () => {
     if (inputToken.trim()) {
@@ -170,10 +233,34 @@ const MapContainer: React.FC = () => {
                 value={mapStyleType}
                 onChange={(val: any) => setMapStyleType(val)}
                 data={[
-                  { label: '🛰️ Satellite (Parcelles)', value: 'satellite' },
-                  { label: '🗺️ Rues Urbaines', value: 'streets' },
+                  { label: '🛰️ Satellite HD', value: 'satellite' },
+                  { label: '🗺️ Rues & Cadastre', value: 'streets' },
                 ]}
               />
+
+              <Tooltip label="Basculer la perspective 3D isométrique avec extrusion des bâtiments">
+                <Button
+                  size="xs"
+                  variant={is3D ? 'filled' : 'light'}
+                  color={is3D ? 'indigo' : 'gray'}
+                  leftSection={<Icon3dCubeSphere size={14} />}
+                  onClick={handleToggle3D}
+                >
+                  {is3D ? '3D Active' : 'Vue 3D'}
+                </Button>
+              </Tooltip>
+
+              <Tooltip label="Grossissement maximal HD au niveau des rues et toitures de parcelles">
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="blue"
+                  leftSection={<IconZoomIn size={14} />}
+                  onClick={handleZoomBatimentsHD}
+                >
+                  Zoom Bâtiments HD
+                </Button>
+              </Tooltip>
 
               <Tooltip label="Recentrer la vue sur l'ensemble de la ville de Goma">
                 <Button
@@ -197,9 +284,33 @@ const MapContainer: React.FC = () => {
             mapboxAccessToken={customToken}
             maxBounds={GOMA_BOUNDS} // Verrouille la caméra strictement sur Goma
             minZoom={12} // Interdit de dézoomer hors de Goma
-            maxZoom={20} // Permet de zoomer jusqu'aux toits et parcelles
+            maxZoom={22} // Zoom maximal HD permettant de voir les routes, ruelles et parcelles
+            maxPitch={85} // Permet l'inclinaison 3D perspective
           >
             <NavigationControl position="top-right" />
+
+            {/* Calque 3D des Bâtiments Haute Définition (visible à fort grossissement) */}
+            <Layer
+              id="3d-buildings"
+              source="composite"
+              source-layer="building"
+              filter={['==', 'extrude', 'true']}
+              type="fill-extrusion"
+              minzoom={14}
+              paint={{
+                'fill-extrusion-color': [
+                  'interpolate',
+                  ['linear'],
+                  ['get', 'height'],
+                  0, '#e2e8f0',
+                  10, '#94a3b8',
+                  25, '#475569',
+                ],
+                'fill-extrusion-height': ['get', 'height'],
+                'fill-extrusion-base': ['get', 'min_height'],
+                'fill-extrusion-opacity': is3D ? 0.75 : 0.0,
+              }}
+            />
 
             {/* Calque de délimitation de la zone de collecte de Goma */}
             <Source id="goma-boundary-source" type="geojson" data={GOMA_ZONE_GEOJSON}>
@@ -287,13 +398,16 @@ const MapContainer: React.FC = () => {
 
             {/* 2. Marqueurs des poubelles */}
             {(poubelles || []).map((poubelle) => {
-              const orderNumber = ordrePointsMap[poubelle.id];
+              const routeInfo = binRouteInfoMap[poubelle.id];
               const isSelected = selectedPoubelle?.id === poubelle.id;
               return (
                 <BinMarker
                   key={poubelle.id}
                   bin={poubelle}
-                  orderNumber={orderNumber}
+                  orderNumber={routeInfo?.orderNumber}
+                  orderColor={routeInfo?.color}
+                  chauffeurNom={routeInfo?.chauffeurNom}
+                  sectorLabel={routeInfo?.sectorLabel}
                   isSelected={isSelected}
                   onClick={() => setSelectedPoubelle(poubelle)}
                 />
@@ -443,7 +557,7 @@ const MapContainer: React.FC = () => {
                 {(poubelles || []).map((pb) => {
                   const niveau = pb.niveau_remplissage ?? 0;
                   const isCritical = niveau >= pb.seuil_alerte;
-                  const orderNumber = ordrePointsMap[pb.id];
+                  const orderNumber = binRouteInfoMap[pb.id]?.orderNumber;
                   const isSelected = selectedPoubelle?.id === pb.id;
 
                   return (

@@ -18,7 +18,6 @@ import {
   IconActivity,
   IconLogout,
   IconRefresh,
-  IconTruck,
   IconKey,
 } from '@tabler/icons-react';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -146,23 +145,13 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 3. Actions Rapides & Profil */}
       <Group gap="xs">
         <Button
-          variant="light"
-          color="teal"
-          size="xs"
-          leftSection={<IconTruck size={14} />}
-          onClick={() => window.open('/chauffeur', '_blank')}
-        >
-          App Chauffeur
-        </Button>
-
-        <Button
-          variant="light"
+          variant="filled"
           color="orange"
           size="xs"
           leftSection={<IconActivity size={14} />}
           onClick={onOpenSimulerMesure}
         >
-          Simuler Mesure
+          Simuler Mesure IoT
         </Button>
 
         <Button

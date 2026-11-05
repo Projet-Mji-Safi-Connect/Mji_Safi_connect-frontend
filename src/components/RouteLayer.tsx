@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Source, Layer } from 'react-map-gl/mapbox';
-import type { FeatureCollection, LineString } from 'geojson';
+import type { FeatureCollection, LineString, Feature } from 'geojson';
 import { useAppStore } from '../store/useAppStore';
+import { getPaletteChauffeur } from '../utils/colors';
 
-// Coordonnées du Dépôt ULPGL
+// Coordonnées du Dépôt Central ULPGL
 const DEPOT_LATITUDE = -1.6792;
 const DEPOT_LONGITUDE = 29.2228;
 
@@ -12,60 +13,82 @@ interface RouteLayerProps {
 }
 
 const RouteLayer: React.FC<RouteLayerProps> = ({ geojson }) => {
-  const { tourneeActive } = useAppStore();
+  const { tourneeActive, tourneesMultiActives, vueTourneeSelectionnee } = useAppStore();
 
-  // Si du GeoJSON direct est fourni en props, on l'utilise
-  let dataToRender: any = geojson;
+  const dataToRender = useMemo(() => {
+    if (geojson) return geojson;
 
-  // Sinon, si une tournée active existe avec des points ordonnés,
-  // nous générons un GeoJSON LineString reliant Dépôt -> Point 1 -> ... -> Point n -> Dépôt
-  if (!dataToRender && tourneeActive && tourneeActive.points && tourneeActive.points.length > 0) {
-    const coordinates: [number, number][] = [];
+    // Déterminer la liste des tournées à afficher sur la carte
+    let tourneesAAfficher: any[] = [];
+    if (vueTourneeSelectionnee === 'toutes' && tourneesMultiActives && tourneesMultiActives.length > 0) {
+      tourneesAAfficher = tourneesMultiActives;
+    } else if (vueTourneeSelectionnee && vueTourneeSelectionnee !== 'toutes') {
+      const cible = (tourneesMultiActives || []).find((t) => t.id === vueTourneeSelectionnee);
+      tourneesAAfficher = cible ? [cible] : (tourneeActive ? [tourneeActive] : []);
+    } else if (tourneeActive) {
+      tourneesAAfficher = [tourneeActive];
+    }
 
-    // Point de départ : Dépôt
-    coordinates.push([
-      tourneeActive.depot_depart_longitude ?? DEPOT_LONGITUDE,
-      tourneeActive.depot_depart_latitude ?? DEPOT_LATITUDE,
-    ]);
+    if (tourneesAAfficher.length === 0) return null;
 
-    // Points de collecte ordonnés
-    const sortedPoints = [...tourneeActive.points].sort((a, b) => a.ordre - b.ordre);
-    sortedPoints.forEach((pt) => {
-      if (pt.poubelle) {
-        coordinates.push([pt.poubelle.longitude, pt.poubelle.latitude]);
-      }
+    const features: Feature<LineString>[] = [];
+
+    tourneesAAfficher.forEach((t, idx) => {
+      if (!t.points || t.points.length === 0) return;
+
+      const palette = getPaletteChauffeur(idx);
+      const coordinates: [number, number][] = [];
+
+      // Point de départ
+      coordinates.push([
+        t.depot_depart_longitude ?? DEPOT_LONGITUDE,
+        t.depot_depart_latitude ?? DEPOT_LATITUDE,
+      ]);
+
+      // Points de collecte ordonnés
+      const sortedPoints = [...t.points].sort((a, b) => a.ordre - b.ordre);
+      sortedPoints.forEach((pt) => {
+        if (pt.poubelle) {
+          coordinates.push([pt.poubelle.longitude, pt.poubelle.latitude]);
+        }
+      });
+
+      // Point d'arrivée (Dépôt ou Siège)
+      coordinates.push([
+        t.depot_arrivee_longitude ?? t.depot_depart_longitude ?? DEPOT_LONGITUDE,
+        t.depot_arrivee_latitude ?? t.depot_depart_latitude ?? DEPOT_LATITUDE,
+      ]);
+
+      features.push({
+        type: 'Feature',
+        properties: {
+          tournee_id: t.id,
+          chauffeur: t.chauffeur?.nom || `Secteur ${idx + 1}`,
+          color: palette.color,
+          halo: palette.halo,
+          distance_totale: t.distance_totale,
+          statut: t.statut,
+        },
+        geometry: {
+          type: 'LineString',
+          coordinates,
+        },
+      });
     });
 
-    // Retour au dépôt d'arrivée
-    coordinates.push([
-      tourneeActive.depot_arrivee_longitude ?? DEPOT_LONGITUDE,
-      tourneeActive.depot_arrivee_latitude ?? DEPOT_LATITUDE,
-    ]);
+    if (features.length === 0) return null;
 
-    dataToRender = {
+    return {
       type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {
-            tournee_id: tourneeActive.id,
-            distance_totale: tourneeActive.distance_totale,
-            statut: tourneeActive.statut,
-          },
-          geometry: {
-            type: 'LineString',
-            coordinates,
-          },
-        },
-      ],
+      features,
     } as FeatureCollection<LineString>;
-  }
+  }, [geojson, tourneeActive, tourneesMultiActives, vueTourneeSelectionnee]);
 
   if (!dataToRender) return null;
 
   return (
-    <Source id="optimal-route-source" type="geojson" data={dataToRender}>
-      {/* Halo extérieur pour visibilité contrastée sur fond satellite/carte */}
+    <Source id="optimal-multi-route-source" type="geojson" data={dataToRender}>
+      {/* Halo extérieur contrasté teinté selon le secteur du chauffeur */}
       <Layer
         id="route-casing"
         type="line"
@@ -74,12 +97,12 @@ const RouteLayer: React.FC<RouteLayerProps> = ({ geojson }) => {
           'line-cap': 'round',
         }}
         paint={{
-          'line-color': '#0d5c3a',
+          'line-color': ['get', 'halo'],
           'line-width': 8,
-          'line-opacity': 0.6,
+          'line-opacity': 0.7,
         }}
       />
-      {/* Ligne principale du trajet optimisé Mji Safi Connect */}
+      {/* Ligne principale du trajet optimisé selon la palette de chaque camion */}
       <Layer
         id="route-main"
         type="line"
@@ -88,7 +111,7 @@ const RouteLayer: React.FC<RouteLayerProps> = ({ geojson }) => {
           'line-cap': 'round',
         }}
         paint={{
-          'line-color': '#20c997',
+          'line-color': ['get', 'color'],
           'line-width': 4.5,
           'line-opacity': 0.95,
         }}
