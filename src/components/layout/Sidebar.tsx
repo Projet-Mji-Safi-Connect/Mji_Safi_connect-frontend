@@ -137,6 +137,16 @@ export const Sidebar: React.FC = () => {
     chargerAlertes();
   }, []);
 
+  // Disparition automatique des messages d'action après exactement 7 secondes
+  useEffect(() => {
+    if (actionMessage && actionMessage.type === 'success') {
+      const timer = setTimeout(() => {
+        clearActionMessage();
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [actionMessage, clearActionMessage]);
+
   const handleResoudreAlerte = async (alerteId: string) => {
     setActionAlerteId(alerteId);
     try {
@@ -249,18 +259,40 @@ export const Sidebar: React.FC = () => {
         borderRight: '1px solid #e9ecef',
       }}
     >
-      {/* Message flash d'action */}
+      {/* Message flash d'action avec auto-disparition à 7 secondes */}
       {actionMessage && (
-        <Alert
-          withCloseButton
-          onClose={clearActionMessage}
-          color={actionMessage.type === 'success' ? 'teal' : 'red'}
-          mb="xs"
-          title={actionMessage.type === 'success' ? 'Succès' : 'Information'}
-          icon={<IconInfoCircle size={16} />}
-        >
-          {actionMessage.text}
-        </Alert>
+        <Box mb="xs" style={{ position: 'relative', overflow: 'hidden', borderRadius: 8 }}>
+          <Alert
+            withCloseButton
+            onClose={clearActionMessage}
+            color={actionMessage.type === 'success' ? 'teal' : 'red'}
+            title={actionMessage.type === 'success' ? 'Succès' : 'Information'}
+            icon={<IconInfoCircle size={16} />}
+            styles={{
+              root: {
+                boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+                border: actionMessage.type === 'success' ? '1px solid #63e6be' : '1px solid #ffa8a8',
+              },
+            }}
+          >
+            <Text size="xs" fw={500}>
+              {actionMessage.text}
+            </Text>
+          </Alert>
+          {actionMessage.type === 'success' && (
+            <Box
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                height: 3,
+                backgroundColor: '#20c997',
+                width: '100%',
+                animation: 'shrinkProgress 7s linear forwards',
+              }}
+            />
+          )}
+        </Box>
       )}
 
       <Tabs defaultValue="tournee" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>

@@ -77,8 +77,8 @@ const MapContainer: React.FC = () => {
     };
   }, [tourneeActive, coordonneesEntreprise]);
 
-  // Style de carte : Rues urbaines ou Vue Satellite (pour voir les toits et parcelles)
-  const [mapStyleType, setMapStyleType] = useState<'streets' | 'satellite'>('satellite');
+  // Style de carte : Satellite Toits HD, Sci-Fi Tactique 3D ou Rues Urbaines
+  const [mapStyleType, setMapStyleType] = useState<'satellite' | 'scifi' | 'streets'>('satellite');
 
   // Token Mapbox
   const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
@@ -88,11 +88,11 @@ const MapContainer: React.FC = () => {
   const [inputToken, setInputToken] = useState('');
   const [tokenConfigOpen, setTokenConfigOpen] = useState(false);
 
-  // Position par défaut centrée sur Goma
+  // Position par défaut centrée sur les quartiers résidentiels de Goma à fort grossissement HD
   const initialViewState = {
     latitude: -1.6792,
     longitude: 29.2228,
-    zoom: 13.5,
+    zoom: 15.4, // Grossissement direct permettant de voir immédiatement les toits des maisons et parcelles
   };
 
   // Centrage dynamique et précis sur la poubelle sélectionnée (zoom jusqu'à la parcelle)
@@ -122,13 +122,16 @@ const MapContainer: React.FC = () => {
     }
   };
 
-  // Zoom direct HD Bâtiments et Routes
+  // Zoom direct HD Bâtiments, Maisons et Toitures
   const handleZoomBatimentsHD = () => {
     if (mapRef.current) {
       mapRef.current.flyTo({
-        zoom: 18.5,
-        pitch: is3D ? 60 : 0,
-        duration: 1200,
+        center: [29.2228, -1.6792],
+        zoom: 18.0,
+        pitch: is3D ? 62 : 30,
+        bearing: is3D ? -20 : 0,
+        duration: 1400,
+        essential: true,
       });
     }
   };
@@ -199,6 +202,8 @@ const MapContainer: React.FC = () => {
   const currentMapStyle =
     mapStyleType === 'satellite'
       ? 'mapbox://styles/mapbox/satellite-streets-v12'
+      : mapStyleType === 'scifi'
+      ? 'mapbox://styles/mapbox/dark-v11'
       : 'mapbox://styles/mapbox/streets-v12';
 
   return (
@@ -234,7 +239,8 @@ const MapContainer: React.FC = () => {
                 value={mapStyleType}
                 onChange={(val: any) => setMapStyleType(val)}
                 data={[
-                  { label: '🛰️ Satellite HD', value: 'satellite' },
+                  { label: '🛰️ Satellite Toits HD', value: 'satellite' },
+                  { label: '🛸 Sci-Fi Tactique 3D', value: 'scifi' },
                   { label: '🗺️ Rues & Cadastre', value: 'streets' },
                 ]}
               />
@@ -294,38 +300,46 @@ const MapContainer: React.FC = () => {
           >
             <NavigationControl position="top-right" />
 
-            {/* Calque 3D des Bâtiments Haute Définition (visible à fort grossissement) */}
+            {/* Calque 3D des Bâtiments & Maisons Haute Définition (Sci-Fi / Vue Aérienne) */}
             <Layer
               id="3d-buildings"
               source="composite"
               source-layer="building"
               filter={['==', 'extrude', 'true']}
               type="fill-extrusion"
-              minzoom={14}
+              minzoom={12.5}
               paint={{
                 'fill-extrusion-color': [
                   'interpolate',
                   ['linear'],
                   ['get', 'height'],
-                  0, '#e2e8f0',
-                  10, '#94a3b8',
-                  25, '#475569',
+                  0, mapStyleType === 'scifi' ? '#38bdf8' : '#e2e8f0',
+                  10, mapStyleType === 'scifi' ? '#0284c7' : '#cbd5e1',
+                  25, mapStyleType === 'scifi' ? '#0369a1' : '#94a3b8',
+                  50, mapStyleType === 'scifi' ? '#0c4a6e' : '#64748b',
                 ],
-                'fill-extrusion-height': ['get', 'height'],
-                'fill-extrusion-base': ['get', 'min_height'],
-                'fill-extrusion-opacity': is3D ? 0.75 : 0.0,
+                'fill-extrusion-height': [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  12.5, 2,
+                  14, ['coalesce', ['get', 'height'], 6],
+                  16, ['coalesce', ['get', 'height'], 9],
+                ],
+                'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+                'fill-extrusion-opacity': is3D ? 0.85 : 0.40,
               }}
             />
 
             {/* Calque de délimitation de la zone de collecte de Goma */}
             <Source id="goma-boundary-source" type="geojson" data={GOMA_ZONE_GEOJSON}>
-              {/* Remplissage vert très discret */}
+              {/* Remplissage discret */}
               <Layer
                 id="goma-fill"
                 type="fill"
                 paint={{
                   'fill-color': '#12b886',
-                  'fill-opacity': 0.08,
+                  'fill-opacity': mapStyleType === 'satellite' ? 0.01 : 0.05,
                 }}
               />
               {/* Ligne de délimitation de la ville */}
