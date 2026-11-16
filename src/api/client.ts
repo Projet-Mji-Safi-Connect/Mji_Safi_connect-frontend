@@ -105,6 +105,24 @@ export const tourneesApi = {
     });
     return res.data;
   },
+  desaffecter: async (id: string): Promise<Tournee> => {
+    const res = await apiClient.patch<Tournee>(`/tournees/${id}/desaffecter`);
+    return res.data;
+  },
+  desaffecterLot: async (payload: {
+    tournee_ids?: string[];
+    chauffeur_ids?: string[];
+  }): Promise<{ nb_desaffectees: number; tournees: Tournee[]; avertissements: string[] }> => {
+    const res = await apiClient.post<{ nb_desaffectees: number; tournees: Tournee[]; avertissements: string[] }>(
+      '/tournees/desaffecter-lot',
+      payload
+    );
+    return res.data;
+  },
+  affecterLot: async (affectations: { tournee_id: string; chauffeur_id: string }[]): Promise<Tournee[]> => {
+    const res = await apiClient.post<Tournee[]>('/tournees/affecter-lot', { affectations });
+    return res.data;
+  },
 };
 
 // --- 4. Module Utilisateurs (Chauffeurs / Gestionnaires) ---

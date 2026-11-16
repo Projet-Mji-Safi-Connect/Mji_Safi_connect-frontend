@@ -43,6 +43,10 @@ interface AppState {
   genererTourneesMulti: (options: TourneeMultiGenererRequest) => Promise<boolean>;
   setCoordonneesEntreprise: (coords: { latitude: number; longitude: number; nom: string } | null) => void;
   assignerTournee: (tourneeId: string, chauffeurId?: string | null) => Promise<boolean>;
+  desaffecterTournee: (tourneeId: string) => Promise<boolean>;
+  desaffecterFlotte: (tourneeIds?: string[]) => Promise<boolean>;
+  desaffecterChauffeurTotal: (chauffeurId: string) => Promise<boolean>;
+  affecterFlotte: (affectations: { tournee_id: string; chauffeur_id: string }[]) => Promise<boolean>;
   creerPoubelle: (payload: PoubelleCreate) => Promise<boolean>;
   creerChauffeur: (payload: UtilisateurCreate) => Promise<boolean>;
   modifierChauffeur: (id: string, payload: UtilisateurUpdate) => Promise<boolean>;
@@ -221,7 +225,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const tourneeMaj = await tourneesApi.assigner(tourneeId, chauffeurId);
       set((state) => ({
-        tourneeActive: tourneeMaj,
+        tourneeActive: state.tourneeActive?.id === tourneeId ? tourneeMaj : state.tourneeActive,
+        tourneesMultiActives: state.tourneesMultiActives.map((t) =>
+          t.id === tourneeId ? tourneeMaj : t
+        ),
         tournees: state.tournees.map((t) => (t.id === tourneeId ? tourneeMaj : t)),
         isLoadingTournee: false,
         actionMessage: {
@@ -233,7 +240,143 @@ export const useAppStore = create<AppState>((set, get) => ({
       }));
       return true;
     } catch (err: any) {
-      const msg = err.response?.data?.detail || 'Erreur lors de l\'assignation du chauffeur';
+      const msg = err.response?.data?.detail || "Erreur lors de l'assignation du chauffeur";
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  desaffecterTournee: async (tourneeId: string) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const tourneeMaj = await tourneesApi.desaffecter(tourneeId);
+      set((state) => ({
+        tourneeActive: state.tourneeActive?.id === tourneeId ? tourneeMaj : state.tourneeActive,
+        tourneesMultiActives: state.tourneesMultiActives.map((t) =>
+          t.id === tourneeId ? tourneeMaj : t
+        ),
+        tournees: state.tournees.map((t) => (t.id === tourneeId ? tourneeMaj : t)),
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: 'Chauffeur désaffecté avec succès. La tournée est prête pour une nouvelle attribution.',
+        },
+      }));
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la désaffectation du chauffeur';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  desaffecterFlotte: async (tourneeIds?: string[]) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const targetIds =
+        tourneeIds && tourneeIds.length > 0
+          ? tourneeIds
+          : get().tourneesMultiActives.map((t) => t.id);
+
+      if (targetIds.length === 0) {
+        set({
+          isLoadingTournee: false,
+          actionMessage: { type: 'error', text: 'Aucune tournée active à désaffecter.' },
+        });
+        return false;
+      }
+
+      const res = await tourneesApi.desaffecterLot({ tournee_ids: targetIds });
+      const majMap = new Map(res.tournees.map((t) => [t.id, t]));
+
+      set((state) => ({
+        tourneeActive:
+          state.tourneeActive && majMap.has(state.tourneeActive.id)
+            ? majMap.get(state.tourneeActive.id)!
+            : state.tourneeActive,
+        tourneesMultiActives: state.tourneesMultiActives.map((t) =>
+          majMap.has(t.id) ? majMap.get(t.id)! : t
+        ),
+        tournees: state.tournees.map((t) => (majMap.has(t.id) ? majMap.get(t.id)! : t)),
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: `Flotte désaffectée : ${res.nb_desaffectees} tournée(s) réinitialisée(s) avec succès.`,
+        },
+      }));
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la désaffectation de la flotte';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  desaffecterChauffeurTotal: async (chauffeurId: string) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const res = await tourneesApi.desaffecterLot({ chauffeur_ids: [chauffeurId] });
+      const majMap = new Map(res.tournees.map((t) => [t.id, t]));
+
+      set((state) => ({
+        tourneeActive:
+          state.tourneeActive && majMap.has(state.tourneeActive.id)
+            ? majMap.get(state.tourneeActive.id)!
+            : state.tourneeActive,
+        tourneesMultiActives: state.tourneesMultiActives.map((t) =>
+          majMap.has(t.id) ? majMap.get(t.id)! : t
+        ),
+        tournees: state.tournees.map((t) => (majMap.has(t.id) ? majMap.get(t.id)! : t)),
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: `Chauffeur libéré : ${res.nb_desaffectees} tournée(s) planifiée(s) désaffectée(s).`,
+        },
+      }));
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la désaffectation du chauffeur';
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  affecterFlotte: async (affectations: { tournee_id: string; chauffeur_id: string }[]) => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const tourneesMaj = await tourneesApi.affecterLot(affectations);
+      const majMap = new Map(tourneesMaj.map((t) => [t.id, t]));
+
+      set((state) => ({
+        tourneeActive:
+          state.tourneeActive && majMap.has(state.tourneeActive.id)
+            ? majMap.get(state.tourneeActive.id)!
+            : state.tourneeActive,
+        tourneesMultiActives: state.tourneesMultiActives.map((t) =>
+          majMap.has(t.id) ? majMap.get(t.id)! : t
+        ),
+        tournees: state.tournees.map((t) => (majMap.has(t.id) ? majMap.get(t.id)! : t)),
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: `${tourneesMaj.length} tournée(s) réaffectée(s) avec succès.`,
+        },
+      }));
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || "Erreur lors de l'affectation par lot";
       set({
         isLoadingTournee: false,
         actionMessage: { type: 'error', text: msg },

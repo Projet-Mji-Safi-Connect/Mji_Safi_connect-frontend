@@ -43,6 +43,7 @@ import {
   IconEye,
   IconChevronDown,
   IconChevronUp,
+  IconUserX,
 } from '@tabler/icons-react';
 import { useAppStore } from '../../store/useAppStore';
 import { securiteApi } from '../../api/client';
@@ -75,6 +76,9 @@ export const Sidebar: React.FC = () => {
     setFiltreEtat,
     fetchPoubelles,
     assignerTournee,
+    desaffecterTournee,
+    desaffecterFlotte,
+    desaffecterChauffeurTotal,
     coordonneesEntreprise,
     setCoordonneesEntreprise,
   } = useAppStore();
@@ -482,9 +486,28 @@ export const Sidebar: React.FC = () => {
                         {tourneesMultiActives.length} camions mobilisés
                       </Text>
                     </div>
-                    <Badge color="indigo" size="sm">
-                      VRP Multi-Véhicules
-                    </Badge>
+                    <Group gap={6}>
+                      <Button
+                        size="compact-xs"
+                        color="red"
+                        variant="light"
+                        leftSection={<IconUserX size={12} />}
+                        onClick={async () => {
+                          if (
+                            window.confirm(
+                              `Désaffecter tous les chauffeurs de la flotte (${tourneesMultiActives.length} tournées) ? Les tournées resteront prêtes à être réaffectées.`
+                            )
+                          ) {
+                            await desaffecterFlotte();
+                          }
+                        }}
+                      >
+                        Désaffecter la Flotte
+                      </Button>
+                      <Badge color="indigo" size="sm">
+                        VRP Multi-Véhicules
+                      </Badge>
+                    </Group>
                   </Group>
 
                   {/* Sélecteur de vue cartographique */}
@@ -572,14 +595,59 @@ export const Sidebar: React.FC = () => {
                               <Badge style={{ backgroundColor: palette.color, color: '#fff' }} size="sm">
                                 Secteur {idx + 1}
                               </Badge>
-                              <Text fw={700} size="xs">
-                                {t.chauffeur?.nom || 'Chauffeur non assigné'}
-                              </Text>
+                              <Badge
+                                size="xs"
+                                color={t.chauffeur ? 'teal' : 'orange'}
+                                variant="light"
+                              >
+                                {t.chauffeur ? t.chauffeur.nom : 'En attente d’affectation'}
+                              </Badge>
                             </Group>
                             <Badge size="xs" variant="outline" color="gray">
                               {t.points?.length || 0} bacs
                             </Badge>
                           </Group>
+
+                          {/* Contrôle d'affectation / désaffectation du secteur */}
+                          <Box mb={6} p={4} bg="gray.0" style={{ borderRadius: 6 }}>
+                            {t.statut !== 'planifiee' ? (
+                              <Text size="11px" c="dimmed">
+                                🔒 {t.statut === 'terminee' ? 'Mission Clôturée' : 'Mission En Cours'}
+                              </Text>
+                            ) : (
+                              <Group gap={6} align="center">
+                                <Box style={{ flex: 1 }}>
+                                  <Select
+                                    size="xs"
+                                    placeholder="Choisir un chauffeur..."
+                                    data={chauffeursOptions}
+                                    value={t.chauffeur?.id || null}
+                                    onChange={async (newId) => {
+                                      if (newId) {
+                                        await assignerTournee(t.id, newId);
+                                      } else {
+                                        await desaffecterTournee(t.id);
+                                      }
+                                    }}
+                                    clearable
+                                  />
+                                </Box>
+                                {t.chauffeur && (
+                                  <ActionIcon
+                                    color="red"
+                                    variant="light"
+                                    size="sm"
+                                    title="Désaffecter ce chauffeur"
+                                    onClick={async () => {
+                                      await desaffecterTournee(t.id);
+                                    }}
+                                  >
+                                    <IconUserX size={14} />
+                                  </ActionIcon>
+                                )}
+                              </Group>
+                            )}
+                          </Box>
 
                           <Group justify="space-between" mb={6}>
                             <Text size="11px" c="dimmed">
@@ -715,16 +783,37 @@ export const Sidebar: React.FC = () => {
                         </Group>
                       </Paper>
                     ) : (
-                      <Select
-                        size="xs"
-                        placeholder="Assigner un chauffeur"
-                        data={chauffeursOptions}
-                        value={tourneeActive.chauffeur?.id || null}
-                        onChange={async (newChauffeurId) => {
-                          await assignerTournee(tourneeActive.id, newChauffeurId);
-                        }}
-                        clearable
-                      />
+                      <Group gap="xs" align="center">
+                        <Box style={{ flex: 1 }}>
+                          <Select
+                            size="xs"
+                            placeholder="Assigner un chauffeur"
+                            data={chauffeursOptions}
+                            value={tourneeActive.chauffeur?.id || null}
+                            onChange={async (newChauffeurId) => {
+                              if (newChauffeurId) {
+                                await assignerTournee(tourneeActive.id, newChauffeurId);
+                              } else {
+                                await desaffecterTournee(tourneeActive.id);
+                              }
+                            }}
+                            clearable
+                          />
+                        </Box>
+                        {tourneeActive.chauffeur && (
+                          <Button
+                            size="xs"
+                            color="red"
+                            variant="light"
+                            leftSection={<IconUserX size={14} />}
+                            onClick={async () => {
+                              await desaffecterTournee(tourneeActive.id);
+                            }}
+                          >
+                            Désaffecter
+                          </Button>
+                        )}
+                      </Group>
                     )}
                   </Box>
 
@@ -1105,6 +1194,39 @@ export const Sidebar: React.FC = () => {
                         )}
                       </Group>
                     </Group>
+
+                    {/* Indicateur de tournée(s) planifiée(s) et bouton de désaffectation immédiate */}
+                    {(() => {
+                      const tPlanifiees = (tournees || []).filter(
+                        (t) => t.chauffeur?.id === c.id && t.statut === 'planifiee'
+                      );
+                      if (tPlanifiees.length === 0) return null;
+                      return (
+                        <Group justify="space-between" mt={6} pt={4} style={{ borderTop: '1px dashed #e9ecef' }}>
+                          <Badge size="xs" color="indigo" variant="light">
+                            {tPlanifiees.length} tournée(s) assignée(s)
+                          </Badge>
+                          <Button
+                            size="compact-xs"
+                            color="red"
+                            variant="light"
+                            leftSection={<IconUserX size={12} />}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (
+                                window.confirm(
+                                  `Désaffecter le chauffeur ${c.nom} de ses ${tPlanifiees.length} tournée(s) planifiée(s) ? Les tournées resteront prêtes à être réaffectées.`
+                                )
+                              ) {
+                                await desaffecterChauffeurTotal(c.id);
+                              }
+                            }}
+                          >
+                            Désaffecter ({tPlanifiees.length})
+                          </Button>
+                        </Group>
+                      );
+                    })()}
                   </Card>
                 );
               })}
