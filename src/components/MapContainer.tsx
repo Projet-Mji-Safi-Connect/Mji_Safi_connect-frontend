@@ -211,16 +211,17 @@ const MapContainer: React.FC = () => {
           {/* Barre de contrôle supérieure : Sélecteur de style et Recadrage Goma */}
           <Paper
             p="xs"
-            withBorder
             radius="md"
-            shadow="sm"
             style={{
               position: 'absolute',
               top: 14,
               left: 14,
               zIndex: 30,
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              backdropFilter: 'blur(6px)',
+              backgroundColor: 'rgba(255, 255, 255, 0.88)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              border: '1px solid rgba(255, 255, 255, 0.7)',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06)',
             }}
           >
             <Group gap="xs">
@@ -286,6 +287,10 @@ const MapContainer: React.FC = () => {
             minZoom={12} // Interdit de dézoomer hors de Goma
             maxZoom={22} // Zoom maximal HD permettant de voir les routes, ruelles et parcelles
             maxPitch={85} // Permet l'inclinaison 3D perspective
+            fadeDuration={0} // Supprime le délai d'estompement des tuiles pour affichage instantané
+            renderWorldCopies={false} // Désactive la duplication du globe hors RDC (gain mémoire & GPU)
+            maxTileCacheSize={100} // Cache étendu de 100 tuiles en RAM (fluidité de pan/zoom)
+            crossSourceCollisions={false} // Accélération du calcul de collision de texte
           >
             <NavigationControl position="top-right" />
 

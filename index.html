@@ -1,13 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <meta name="theme-color" content="#1864ab" />
+    <meta name="description" content="Mji Safi Connect — Plateforme Intelligente de Supervision et Optimisation IoT de la Collecte des Déchets Urbains à Goma" />
+    <title>Mji Safi Connect — Supervision Urbaine & VRP IoT (Goma)</title>
+
+    <!-- Optimisation Réseau : Préconnexions DNS & TLS ultra-rapides pour Mapbox CDN & Tuiles Vectorielles -->
+    <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
+    <link rel="dns-prefetch" href="https://api.mapbox.com" />
+    <link rel="preconnect" href="https://events.mapbox.com" crossorigin />
+    <link rel="dns-prefetch" href="https://events.mapbox.com" />
+    <link rel="preconnect" href="https://tiles.mapbox.com" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="app-loader">
+        <div class="loader-pulse"></div>
+        <div class="loader-text">Mji Safi Connect</div>
+        <div class="loader-sub">Initialisation du superviseur IoT & de la cartographie HD...</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

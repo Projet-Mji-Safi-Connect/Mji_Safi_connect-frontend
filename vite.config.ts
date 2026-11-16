@@ -12,7 +12,21 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    include: ['react-map-gl', 'react-map-gl/mapbox'],
+    include: ['react-map-gl', 'react-map-gl/mapbox', 'mapbox-gl'],
+  },
+  build: {
+    target: 'esnext',
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-mapbox': ['mapbox-gl', 'react-map-gl'],
+          'vendor-mantine': ['@mantine/core', '@mantine/hooks'],
+          'vendor-icons': ['@tabler/icons-react'],
+        },
+      },
+    },
   },
   server: {
     proxy: {

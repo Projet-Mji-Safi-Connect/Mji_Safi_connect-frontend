@@ -59,8 +59,11 @@ export const Header: React.FC<HeaderProps> = ({
       px="md"
       py="xs"
       style={{
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e9ecef',
+        backgroundColor: 'rgba(255, 255, 255, 0.94)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(226, 232, 240, 0.85)',
+        boxShadow: '0 1px 4px 0 rgba(0, 0, 0, 0.04)',
         height: 60,
         display: 'flex',
         alignItems: 'center',
@@ -72,26 +75,27 @@ export const Header: React.FC<HeaderProps> = ({
       <Group gap="sm">
         <Box
           style={{
-            backgroundColor: '#1c7ed6',
+            background: 'linear-gradient(135deg, #1864ab 0%, #1c7ed6 100%)',
             color: '#fff',
-            borderRadius: 8,
-            padding: '6px 10px',
+            borderRadius: 10,
+            padding: '7px 10px',
             display: 'flex',
             alignItems: 'center',
+            boxShadow: '0 2px 8px rgba(28, 126, 214, 0.3)',
           }}
         >
           <IconTrash size={22} />
         </Box>
         <Box>
           <Group gap="xs">
-            <Title order={4} style={{ color: '#1864ab', letterSpacing: -0.5 }}>
+            <Title order={4} style={{ color: '#0f172a', fontWeight: 800, letterSpacing: -0.5 }}>
               Mji Safi Connect
             </Title>
-            <Badge size="xs" color="teal" variant="light">
-              Goma IoT
+            <Badge size="xs" color="teal" variant="light" style={{ textTransform: 'none', fontWeight: 600 }}>
+              ● Goma IoT en ligne
             </Badge>
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="11px" c="dimmed" style={{ letterSpacing: 0.2 }}>
             Supervision et Optimisation des Déchets Ménagers
           </Text>
         </Box>

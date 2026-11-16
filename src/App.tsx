@@ -1,16 +1,37 @@
-import React, { useEffect, useState } from 'react';
-import { AppShell } from '@mantine/core';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
+import { AppShell, Center, Loader, Text } from '@mantine/core';
 import { useAuthStore } from './store/useAuthStore';
 import { useAppStore } from './store/useAppStore';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import MapContainer from './components/MapContainer';
-import { ModalAjoutPoubelle } from './components/modals/ModalAjoutPoubelle';
-import { ModalAjoutChauffeur } from './components/modals/ModalAjoutChauffeur';
-import { ModalSimulationMesure } from './components/modals/ModalSimulationMesure';
-import { LoginPage } from './pages/LoginPage';
-import { PortailCitoyenPage } from './pages/PortailCitoyenPage';
-import { ChauffeurMobilePage } from './pages/ChauffeurMobilePage';
+
+// Code-splitting dynamique (Lazy Loading) pour accélérer le chargement initial
+const ModalAjoutPoubelle = lazy(() =>
+  import('./components/modals/ModalAjoutPoubelle').then((m) => ({ default: m.ModalAjoutPoubelle }))
+);
+const ModalAjoutChauffeur = lazy(() =>
+  import('./components/modals/ModalAjoutChauffeur').then((m) => ({ default: m.ModalAjoutChauffeur }))
+);
+const ModalSimulationMesure = lazy(() =>
+  import('./components/modals/ModalSimulationMesure').then((m) => ({ default: m.ModalSimulationMesure }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const PortailCitoyenPage = lazy(() =>
+  import('./pages/PortailCitoyenPage').then((m) => ({ default: m.PortailCitoyenPage }))
+);
+const ChauffeurMobilePage = lazy(() =>
+  import('./pages/ChauffeurMobilePage').then((m) => ({ default: m.ChauffeurMobilePage }))
+);
+
+const FallbackLoader = () => (
+  <Center style={{ width: '100vw', height: '100vh', flexDirection: 'column', gap: 14 }}>
+    <Loader color="blue" size="md" type="dots" />
+    <Text size="sm" c="dimmed">Chargement sécurisé...</Text>
+  </Center>
+);
 
 const AdminDashboard: React.FC = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -36,10 +57,17 @@ const AdminDashboard: React.FC = () => {
       fetchTournees();
       fetchChauffeurs();
 
-      // Synchronisation temps réel automatique (toutes les 4 secondes)
-      // Permet à l'administrateur de voir en direct les poubelles vidées par le chauffeur
-      const intervalId = setInterval(() => {
-        actualiserDonnees();
+      // Synchronisation intelligente (garde anti-concurrence + mise en veille si onglet masqué)
+      let synchronisationEnCours = false;
+      const intervalId = setInterval(async () => {
+        if (document.visibilityState === 'visible' && !synchronisationEnCours) {
+          synchronisationEnCours = true;
+          try {
+            await actualiserDonnees();
+          } finally {
+            synchronisationEnCours = false;
+          }
+        }
       }, 4000);
 
       return () => clearInterval(intervalId);
@@ -47,7 +75,11 @@ const AdminDashboard: React.FC = () => {
   }, [isAuthenticated, fetchPoubelles, fetchTournees, fetchChauffeurs, actualiserDonnees]);
 
   if (!isAuthenticated) {
-    return <LoginPage />;
+    return (
+      <Suspense fallback={<FallbackLoader />}>
+        <LoginPage />
+      </Suspense>
+    );
   }
 
   return (
@@ -72,19 +104,27 @@ const AdminDashboard: React.FC = () => {
         <MapContainer />
       </AppShell.Main>
 
-      {/* Modales opérationnelles */}
-      <ModalAjoutPoubelle
-        opened={modalPoubelleOpen}
-        onClose={() => setModalPoubelleOpen(false)}
-      />
-      <ModalAjoutChauffeur
-        opened={modalChauffeurOpen}
-        onClose={() => setModalChauffeurOpen(false)}
-      />
-      <ModalSimulationMesure
-        opened={modalMesureOpen}
-        onClose={() => setModalMesureOpen(false)}
-      />
+      {/* Modales opérationnelles chargées à la demande (zéro impact sur le TTI) */}
+      <Suspense fallback={null}>
+        {modalPoubelleOpen && (
+          <ModalAjoutPoubelle
+            opened={modalPoubelleOpen}
+            onClose={() => setModalPoubelleOpen(false)}
+          />
+        )}
+        {modalChauffeurOpen && (
+          <ModalAjoutChauffeur
+            opened={modalChauffeurOpen}
+            onClose={() => setModalChauffeurOpen(false)}
+          />
+        )}
+        {modalMesureOpen && (
+          <ModalSimulationMesure
+            opened={modalMesureOpen}
+            onClose={() => setModalMesureOpen(false)}
+          />
+        )}
+      </Suspense>
     </AppShell>
   );
 };
@@ -94,12 +134,20 @@ const App: React.FC = () => {
 
   // Si l'utilisateur accède au portail public d'un bac (/bac/:code)
   if (pathname.startsWith('/bac/')) {
-    return <PortailCitoyenPage />;
+    return (
+      <Suspense fallback={<FallbackLoader />}>
+        <PortailCitoyenPage />
+      </Suspense>
+    );
   }
 
   // Si l'utilisateur accède à l'application mobile chauffeur (/chauffeur)
   if (pathname.startsWith('/chauffeur')) {
-    return <ChauffeurMobilePage />;
+    return (
+      <Suspense fallback={<FallbackLoader />}>
+        <ChauffeurMobilePage />
+      </Suspense>
+    );
   }
 
   return <AdminDashboard />;

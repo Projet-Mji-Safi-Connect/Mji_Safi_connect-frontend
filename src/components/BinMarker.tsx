@@ -14,7 +14,7 @@ interface BinMarkerProps {
   onClick: () => void;
 }
 
-export const BinMarker: React.FC<BinMarkerProps> = ({
+export const BinMarker = React.memo<BinMarkerProps>(({
   bin,
   orderNumber,
   orderColor,
@@ -195,6 +195,6 @@ export const BinMarker: React.FC<BinMarkerProps> = ({
       )}
     </>
   );
-};
+});
 
 export default BinMarker;
