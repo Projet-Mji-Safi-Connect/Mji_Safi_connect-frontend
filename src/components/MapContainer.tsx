@@ -46,22 +46,21 @@ const DEPOT_COORDS = {
 };
 
 // ---------------------------------------------------------------------------
-// STYLE SATELLITE HD TOITS & PARCELLES
-// Imagerie satellite haute résolution métrique avec surcouche des rues et toitures
-// 100% garanti : aucun blocage de scope, aucune restriction de facturation,
-// zéro watermark, affichage instantané des maisons, parcelles et toitures de Goma.
+// STYLE SATELLITE ULTRA-HD RETINA (TOITS & PARCELLES SUR-ÉCHANTILLONNÉS)
+// Tuiles 512x512 haute densité (&scale=2) dans une grille 256px :
+// Résolution doublée (2x/Retina), piqué photographique maximal, aucun flou.
 // ---------------------------------------------------------------------------
 const SATELLITE_HD_HYBRID_STYLE: any = {
   version: 8,
-  name: 'Satellite HD Toits et Parcelles',
+  name: 'Satellite Ultra-HD Toits et Parcelles',
   sources: {
     'satellite-hybrid-source': {
       type: 'raster',
       tiles: [
-        'https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-        'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-        'https://mt2.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-        'https://mt3.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+        'https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt2.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt3.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
       ],
       tileSize: 256,
       maxzoom: 22,
@@ -77,6 +76,10 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
       maxzoom: 22,
       paint: {
         'raster-opacity': 1.0,
+        'raster-resampling': 'linear',
+        'raster-contrast': 0.12,   // Rehausse le piqué des arêtes de toitures et des parcelles
+        'raster-saturation': 0.15, // Couleurs éclatantes et naturelles
+        'raster-fade-duration': 0, // Affichage immédiat et net sans flou de transition
       },
     },
   ],
