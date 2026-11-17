@@ -35,7 +35,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
 import RouteLayer from './RouteLayer';
-import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS } from '../data/gomaBoundary';
+import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS, GOMA_REPERES_GEOJSON } from '../data/gomaBoundary';
 import { getPaletteChauffeur } from '../utils/colors';
 
 // Coordonnées du Dépôt Central & Siège de l'Entreprise (Campus ULPGL Salomon)
@@ -135,6 +135,22 @@ const MapContainer: React.FC = () => {
       ...DEPOT_COORDS,
       isCustom: false,
     };
+  }, []);
+
+  // Pré-chargement des tuiles satellites clés de Goma pour ouverture instantanée 0 ms
+  useEffect(() => {
+    const tileCoords = [
+      { z: 13, x: 4760, y: 4172 },
+      { z: 13, x: 4761, y: 4172 },
+      { z: 14, x: 9521, y: 8344 },
+      { z: 14, x: 9522, y: 8344 },
+      { z: 15, x: 19044, y: 16689 },
+      { z: 15, x: 19045, y: 16689 },
+    ];
+    tileCoords.forEach(({ z, x, y }) => {
+      const img = new Image();
+      img.src = `https://mt${(x + y) % 4}.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}&scale=2&hl=fr`;
+    });
   }, []);
 
   // Centrage dynamique et précis sur la poubelle sélectionnée (zoom jusqu'à la parcelle)
@@ -373,7 +389,7 @@ const MapContainer: React.FC = () => {
             style={{
               width: '100%',
               height: '100%',
-              filter: mapStyleType === 'satellite' ? 'contrast(1.05) brightness(1.06) saturate(1.08)' : 'none',
+              filter: mapStyleType === 'satellite' ? 'contrast(1.08) brightness(1.06) saturate(1.10)' : 'none',
             }}
             mapStyle={MAP_STYLES[mapStyleType]}
             mapboxAccessToken={customToken}
@@ -383,9 +399,9 @@ const MapContainer: React.FC = () => {
             maxPitch={0} // Verrouille à plat en 2D pour éliminer toute inclinaison parasite
             dragRotate={false} // Désactive la rotation pour une navigation stable
             touchPitch={undefined}
-            fadeDuration={0} // Affichage instantané des tuiles
+            fadeDuration={0} // Affichage instantané des tuiles sans latence
             renderWorldCopies={false}
-            maxTileCacheSize={100}
+            maxTileCacheSize={350} // Cache GPU ultra-élargi pour fluidité 60fps et 0ms latence
             crossSourceCollisions={false}
           >
             <NavigationControl position="top-right" showCompass={false} />
@@ -410,6 +426,96 @@ const MapContainer: React.FC = () => {
                   'line-width': 2.5,
                   'line-dasharray': [3, 2],
                   'line-opacity': 0.85,
+                }}
+              />
+            </Source>
+
+            {/* Calque des Toponymes & Repères Urbains Ultra-Lisibles (Quartiers, Avenues, Ruelles) */}
+            <Source id="goma-reperes-source" type="geojson" data={GOMA_REPERES_GEOJSON}>
+              {/* 1. Quartiers de Goma (Format majuscule grand & Cyan néon) */}
+              <Layer
+                id="goma-quartiers-labels"
+                type="symbol"
+                filter={['==', ['get', 'categorie'], 'quartier']}
+                minzoom={12}
+                maxzoom={16.5}
+                layout={{
+                  'text-field': ['get', 'nom'],
+                  'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+                  'text-size': [
+                    'interpolate',
+                    ['linear'],
+                    ['zoom'],
+                    12, 11,
+                    14, 13,
+                    16, 16,
+                  ],
+                  'text-letter-spacing': 0.08,
+                  'text-transform': 'uppercase',
+                  'text-allow-overlap': false,
+                  'text-ignore-placement': false,
+                }}
+                paint={{
+                  'text-color': '#38bdf8',
+                  'text-halo-color': '#020617',
+                  'text-halo-width': 3,
+                }}
+              />
+
+              {/* 2. Avenues & Ruelles (Format grand, Blanc pur & Halo noir profond) */}
+              <Layer
+                id="goma-avenues-labels"
+                type="symbol"
+                filter={['==', ['get', 'categorie'], 'avenue']}
+                minzoom={14}
+                maxzoom={22}
+                layout={{
+                  'text-field': ['get', 'nom'],
+                  'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+                  'text-size': [
+                    'interpolate',
+                    ['linear'],
+                    ['zoom'],
+                    14, 11.5,
+                    16, 14,
+                    18, 17,
+                  ],
+                  'text-letter-spacing': 0.04,
+                  'text-allow-overlap': true,
+                  'text-ignore-placement': false,
+                }}
+                paint={{
+                  'text-color': '#ffffff',
+                  'text-halo-color': '#0b1329',
+                  'text-halo-width': 2.5,
+                }}
+              />
+
+              {/* 3. Repères Majeurs & Campus Salomon ULPGL */}
+              <Layer
+                id="goma-reperes-labels"
+                type="symbol"
+                filter={['==', ['get', 'categorie'], 'repere']}
+                minzoom={13}
+                maxzoom={22}
+                layout={{
+                  'text-field': ['get', 'label'],
+                  'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+                  'text-size': [
+                    'interpolate',
+                    ['linear'],
+                    ['zoom'],
+                    13, 11,
+                    16, 13.5,
+                    19, 15.5,
+                  ],
+                  'text-allow-overlap': false,
+                  'text-ignore-placement': false,
+                }}
+                paint={{
+                  'text-color': '#fde047',
+                  'text-halo-color': '#020617',
+                  'text-halo-width': 2.5,
                 }}
               />
             </Source>

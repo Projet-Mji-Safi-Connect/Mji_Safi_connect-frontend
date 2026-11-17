@@ -659,3 +659,200 @@ export const GOMA_BOUNDS: [[number, number], [number, number]] = [
   [29.110, -1.705], // Sud-Ouest (Lac Kivu / Kituku / Mugunga)
   [29.265, -1.590], // Nord-Est (Aéroport / Majengo / Frontière)
 ];
+
+/**
+ * Toponymes et repères urbains haute précision de la Ville de Goma
+ * (Quartiers, Avenues, Rues et Points d'intérêt majeurs).
+ * Utilisé pour afficher des écritures et toponymes grands formats, ultra-lisibles
+ * avec halo protecteur noir par-dessus l'imagerie satellite HD.
+ */
+export const GOMA_REPERES_GEOJSON: any = {
+  type: 'FeatureCollection',
+  features: [
+    // --- QUARTIERS URBAINS ---
+    {
+      type: 'Feature',
+      properties: { nom: 'Les Volcans', categorie: 'quartier', label: 'Quartier Les Volcans' },
+      geometry: { type: 'Point', coordinates: [29.2315, -1.6870] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Himbi', categorie: 'quartier', label: 'Quartier Himbi' },
+      geometry: { type: 'Point', coordinates: [29.2160, -1.6740] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Kyeshero', categorie: 'quartier', label: 'Quartier Kyeshero' },
+      geometry: { type: 'Point', coordinates: [29.1995, -1.6645] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Murara', categorie: 'quartier', label: 'Quartier Murara' },
+      geometry: { type: 'Point', coordinates: [29.2325, -1.6715] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Mikeno', categorie: 'quartier', label: 'Quartier Mikeno' },
+      geometry: { type: 'Point', coordinates: [29.2360, -1.6855] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Kahembe', categorie: 'quartier', label: 'Quartier Kahembe' },
+      geometry: { type: 'Point', coordinates: [29.2365, -1.6650] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Mapendo', categorie: 'quartier', label: 'Quartier Mapendo' },
+      geometry: { type: 'Point', coordinates: [29.2405, -1.6905] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Katindo', categorie: 'quartier', label: 'Quartier Katindo' },
+      geometry: { type: 'Point', coordinates: [29.2150, -1.6705] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Mabanga Sud', categorie: 'quartier', label: 'Quartier Mabanga Sud' },
+      geometry: { type: 'Point', coordinates: [29.2190, -1.6610] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Mabanga Nord', categorie: 'quartier', label: 'Quartier Mabanga Nord' },
+      geometry: { type: 'Point', coordinates: [29.2200, -1.6510] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Virunga', categorie: 'quartier', label: 'Quartier Virunga' },
+      geometry: { type: 'Point', coordinates: [29.2320, -1.6560] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Majengo', categorie: 'quartier', label: 'Quartier Majengo' },
+      geometry: { type: 'Point', coordinates: [29.2350, -1.6450] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Kasika', categorie: 'quartier', label: 'Quartier Kasika' },
+      geometry: { type: 'Point', coordinates: [29.2090, -1.6490] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Katoyi', categorie: 'quartier', label: 'Quartier Katoyi' },
+      geometry: { type: 'Point', coordinates: [29.2195, -1.6435] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Ndosho', categorie: 'quartier', label: 'Quartier Ndosho' },
+      geometry: { type: 'Point', coordinates: [29.1950, -1.6530] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Lac Vert', categorie: 'quartier', label: 'Quartier Lac Vert' },
+      geometry: { type: 'Point', coordinates: [29.1840, -1.6575] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Mugunga', categorie: 'quartier', label: 'Quartier Mugunga' },
+      geometry: { type: 'Point', coordinates: [29.1780, -1.6440] },
+    },
+
+    // --- GRANDES AVENUES & RUES CLÉS ---
+    {
+      type: 'Feature',
+      properties: { nom: 'Bd Kanyamuhanga', categorie: 'avenue', label: 'Boulevard Kanyamuhanga' },
+      geometry: { type: 'Point', coordinates: [29.2295, -1.6840] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue de la Paix', categorie: 'avenue', label: 'Avenue de la Paix' },
+      geometry: { type: 'Point', coordinates: [29.2310, -1.6875] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Mont Goma', categorie: 'avenue', label: 'Avenue Mont Goma' },
+      geometry: { type: 'Point', coordinates: [29.2275, -1.6890] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Campus ULPGL', categorie: 'avenue', label: 'Avenue Campus ULPGL' },
+      geometry: { type: 'Point', coordinates: [29.2215, -1.6780] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue du Commerce', categorie: 'avenue', label: 'Avenue du Commerce' },
+      geometry: { type: 'Point', coordinates: [29.2350, -1.6880] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Kasavubu', categorie: 'avenue', label: 'Avenue Kasavubu' },
+      geometry: { type: 'Point', coordinates: [29.2300, -1.6730] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Kilijiwe', categorie: 'avenue', label: 'Avenue Kilijiwe' },
+      geometry: { type: 'Point', coordinates: [29.2340, -1.6640] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Route Saké (RN2)', categorie: 'avenue', label: 'Route Saké (RN2)' },
+      geometry: { type: 'Point', coordinates: [29.1890, -1.6580] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Mobutu', categorie: 'avenue', label: 'Avenue Mobutu' },
+      geometry: { type: 'Point', coordinates: [29.2310, -1.6750] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: "Avenue de l'Aéroport", categorie: 'avenue', label: "Avenue de l'Aéroport" },
+      geometry: { type: 'Point', coordinates: [29.2360, -1.6620] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue de la Frontière', categorie: 'avenue', label: 'Avenue de la Frontière' },
+      geometry: { type: 'Point', coordinates: [29.2410, -1.6915] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Avenue Lusambo', categorie: 'avenue', label: 'Avenue Lusambo' },
+      geometry: { type: 'Point', coordinates: [29.2130, -1.6720] },
+    },
+
+    // --- REPÈRES MAJEURS & INFRASTRUCTURES ---
+    {
+      type: 'Feature',
+      properties: { nom: 'Campus Salomon (ULPGL)', categorie: 'repere', label: '🎓 Campus Salomon (ULPGL - Siège Flotte)' },
+      geometry: { type: 'Point', coordinates: [29.2228, -1.6792] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Stade de l’Unité', categorie: 'repere', label: '🏟️ Stade de l’Unité' },
+      geometry: { type: 'Point', coordinates: [29.2325, -1.6595] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Rond-Point Rutshuru', categorie: 'repere', label: '🔄 Rond-Point Rutshuru' },
+      geometry: { type: 'Point', coordinates: [29.2290, -1.6780] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Hôpital Provincial Nord-Kivu', categorie: 'repere', label: '🏥 Hôpital Provincial' },
+      geometry: { type: 'Point', coordinates: [29.2210, -1.6635] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Marché Central Virunga', categorie: 'repere', label: '🛒 Marché Central Virunga' },
+      geometry: { type: 'Point', coordinates: [29.2310, -1.6570] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Port Public de Goma (Lac Kivu)', categorie: 'repere', label: '🚢 Port Public de Goma' },
+      geometry: { type: 'Point', coordinates: [29.2340, -1.6965] },
+    },
+    {
+      type: 'Feature',
+      properties: { nom: 'Grande Barrière RDC / Rwanda', categorie: 'repere', label: '🛂 Grande Barrière' },
+      geometry: { type: 'Point', coordinates: [29.2425, -1.6945] },
+    },
+  ],
+};
