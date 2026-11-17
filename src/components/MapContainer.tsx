@@ -27,12 +27,10 @@ import {
   IconTrash,
   IconCpu,
   IconFocusCentered,
-  Icon3dCubeSphere,
   IconZoomIn,
   IconAlertCircle,
   IconExternalLink,
   IconRefresh,
-  IconInfoCircle,
 } from '@tabler/icons-react';
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
@@ -47,55 +45,10 @@ const DEPOT_COORDS = {
   nom: 'Dépôt Central ULPGL Goma',
 };
 
-// ---------------------------------------------------------------------------
-// STYLE SATELLITE DIRECT HD (ArcGIS / ESRI World Imagery + CartoDB Labels)
-// 100% garanti : Aucune restriction de token ou quota Mapbox, affiche
-// immédiatement les toitures (tôles, tuiles), allées et parcelles en HD.
-// ---------------------------------------------------------------------------
-const ESRI_SATELLITE_STYLE: any = {
-  version: 8,
-  name: 'ESRI Satellite HD Direct',
-  sources: {
-    'esri-imagery-source': {
-      type: 'raster',
-      tiles: [
-        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '© Esri, Maxar, Earthstar Geographics',
-    },
-    'carto-labels-source': {
-      type: 'raster',
-      tiles: [
-        'https://cartodb-basemaps-a.global.ssl.fastly.net/light_only_labels/{z}/{x}/{y}.png',
-      ],
-      tileSize: 256,
-      maxzoom: 19,
-    },
-  },
-  layers: [
-    {
-      id: 'esri-imagery-layer',
-      type: 'raster',
-      source: 'esri-imagery-source',
-      minzoom: 0,
-      maxzoom: 22,
-      paint: {
-        'raster-opacity': 1.0,
-      },
-    },
-    {
-      id: 'carto-labels-layer',
-      type: 'raster',
-      source: 'carto-labels-source',
-      minzoom: 11,
-      maxzoom: 22,
-      paint: {
-        'raster-opacity': 0.85,
-      },
-    },
-  ],
+// Styles cartographiques officiels Mapbox (sans calques tiers ni watermarks)
+const MAP_STYLES = {
+  satellite: 'mapbox://styles/mapbox/satellite-streets-v12', // Vue aérienne haute définition avec routes et toitures
+  streets: 'mapbox://styles/mapbox/streets-v12',             // Vue vectorielle urbaine claire et rapide
 };
 
 const MapContainer: React.FC = () => {
@@ -110,11 +63,30 @@ const MapContainer: React.FC = () => {
     coordonneesEntreprise,
   } = useAppStore();
   const [showDepotPopup, setShowDepotPopup] = useState(false);
-  const [is3D, setIs3D] = useState(false);
 
-  // État du cycle de vie du style Mapbox (gestion de style.load)
-  const [isStyleLoaded, setIsStyleLoaded] = useState(false);
-  const [hasCompositeSource, setHasCompositeSource] = useState(false);
+  // Style de carte : Vue Satellite HD ou Rues Urbaines (Sci-Fi et 3D retirés)
+  const [mapStyleType, setMapStyleType] = useState<'satellite' | 'streets'>('satellite');
+
+  // Token Mapbox
+  const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
+  const [customToken, setCustomToken] = useState<string>(() => {
+    return localStorage.getItem('mji_safi_mapbox_token') || envToken;
+  });
+  const [inputToken, setInputToken] = useState(customToken);
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
+
+  // Diagnostic et test de scopes du Token Mapbox
+  const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'raster_error' | 'invalid'>('idle');
+  const [testMessage, setTestMessage] = useState<string>('');
+
+  // Position par défaut centrée sur les quartiers résidentiels de Goma à fort grossissement HD
+  const initialViewState = {
+    latitude: -1.6792,
+    longitude: 29.2228,
+    zoom: 15.5, // Grossissement direct permettant de voir immédiatement les toits des maisons et parcelles
+    pitch: 0,   // Vue du dessus à plat (2D professionnelle, nette et sans déformation)
+    bearing: 0,
+  };
 
   // Point de départ réel et dynamique (Siège de l'entreprise ou Dépôt)
   const departureCoords = useMemo(() => {
@@ -140,154 +112,53 @@ const MapContainer: React.FC = () => {
     };
   }, [tourneeActive, coordonneesEntreprise]);
 
-  // Style de carte : Satellite Toits HD, Sci-Fi Tactique 3D ou Rues Urbaines
-  const [mapStyleType, setMapStyleType] = useState<'satellite' | 'scifi' | 'streets'>('satellite');
-
-  // Source du satellite : 'direct' (ESRI HD Garanti sans blocage token) ou 'mapbox' (officiel)
-  const [satelliteProvider, setSatelliteProvider] = useState<'direct' | 'mapbox'>('direct');
-
-  // Token Mapbox
-  const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
-  const [customToken, setCustomToken] = useState<string>(() => {
-    return localStorage.getItem('mji_safi_mapbox_token') || envToken;
-  });
-  const [inputToken, setInputToken] = useState(customToken);
-  const [tokenModalOpen, setTokenModalOpen] = useState(false);
-
-  // Diagnostic et test de scopes du Token Mapbox
-  const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'raster_error' | 'invalid'>('idle');
-  const [testMessage, setTestMessage] = useState<string>('');
-  const [mapNotice, setMapNotice] = useState<string | null>(null);
-
-  // Position par défaut centrée sur les quartiers résidentiels de Goma à fort grossissement HD
-  const initialViewState = {
-    latitude: -1.6792,
-    longitude: 29.2228,
-    zoom: 15.4, // Grossissement direct permettant de voir immédiatement les toits des maisons et parcelles
-  };
-
-  // Calcul dynamique du style appliqué
-  const currentMapStyle = useMemo(() => {
-    if (mapStyleType === 'satellite') {
-      return satelliteProvider === 'direct'
-        ? ESRI_SATELLITE_STYLE
-        : 'mapbox://styles/mapbox/satellite-streets-v12';
-    }
-    if (mapStyleType === 'scifi') {
-      return 'mapbox://styles/mapbox/dark-v11';
-    }
-    return 'mapbox://styles/mapbox/streets-v12';
-  }, [mapStyleType, satelliteProvider]);
-
   // Centrage dynamique et précis sur la poubelle sélectionnée (zoom jusqu'à la parcelle)
   useEffect(() => {
     if (selectedPoubelle && mapRef.current) {
       mapRef.current.flyTo({
         center: [selectedPoubelle.longitude, selectedPoubelle.latitude],
         zoom: 18.5, // Zoom très précis au niveau bâtiment / parcelle
-        pitch: is3D ? 60 : 0,
-        duration: 1500,
+        pitch: 0,
+        bearing: 0,
+        duration: 1200,
         essential: true,
       });
     }
-  }, [selectedPoubelle, is3D]);
+  }, [selectedPoubelle]);
 
   // Recadrer sur toute la ville de Goma
   const handleRecadrerGoma = () => {
     if (mapRef.current) {
       mapRef.current.flyTo({
         center: [29.2228, -1.6792],
-        zoom: 13.5,
+        zoom: 13.8,
         pitch: 0,
         bearing: 0,
         duration: 1200,
       });
-      setIs3D(false);
     }
   };
 
-  // Zoom direct HD Bâtiments, Maisons et Toitures
+  // Zoom direct HD Bâtiments, Maisons et Toitures (vue 2D du dessus)
   const handleZoomBatimentsHD = () => {
     if (mapRef.current) {
       mapRef.current.flyTo({
         center: [29.2228, -1.6792],
         zoom: 18.0,
-        pitch: is3D ? 62 : 30,
-        bearing: is3D ? -20 : 0,
-        duration: 1400,
+        pitch: 0,
+        bearing: 0,
+        duration: 1200,
         essential: true,
       });
     }
   };
 
-  // Basculer vue 3D isométrique avec extrusion des bâtiments
-  const handleToggle3D = () => {
-    const next3D = !is3D;
-    setIs3D(next3D);
-    if (mapRef.current) {
-      mapRef.current.easeTo({
-        pitch: next3D ? 60 : 0,
-        bearing: next3D ? -20 : 0,
-        duration: 1000,
-      });
-    }
-  };
-
-  // Changement explicite et sécurisé de style de carte (avec appel impératif map.setStyle)
-  const handleStyleChange = (nextType: 'satellite' | 'scifi' | 'streets') => {
+  // Changement explicite de style (Satellite ou Rues)
+  const handleStyleChange = (nextType: 'satellite' | 'streets') => {
     setMapStyleType(nextType);
-    setIsStyleLoaded(false);
-    setHasCompositeSource(false);
-
     const map = mapRef.current?.getMap();
     if (map) {
-      let nextStyle: any;
-      if (nextType === 'satellite') {
-        nextStyle = satelliteProvider === 'direct'
-          ? ESRI_SATELLITE_STYLE
-          : 'mapbox://styles/mapbox/satellite-streets-v12';
-      } else if (nextType === 'scifi') {
-        nextStyle = 'mapbox://styles/mapbox/dark-v11';
-      } else {
-        nextStyle = 'mapbox://styles/mapbox/streets-v12';
-      }
-      map.setStyle(nextStyle);
-    }
-  };
-
-  // Bascule du fournisseur satellite (Direct ESRI vs Mapbox Officiel)
-  const handleToggleSatelliteProvider = (provider: 'direct' | 'mapbox') => {
-    setSatelliteProvider(provider);
-    setIsStyleLoaded(false);
-    setHasCompositeSource(false);
-
-    const map = mapRef.current?.getMap();
-    if (map && mapStyleType === 'satellite') {
-      const nextStyle = provider === 'direct'
-        ? ESRI_SATELLITE_STYLE
-        : 'mapbox://styles/mapbox/satellite-streets-v12';
-      map.setStyle(nextStyle);
-    }
-  };
-
-  // Synchronisation du chargement du style (style.load)
-  const handleMapStyleData = () => {
-    const map = mapRef.current?.getMap();
-    if (map && map.isStyleLoaded()) {
-      setIsStyleLoaded(true);
-      setHasCompositeSource(Boolean(map.getSource('composite')));
-    }
-  };
-
-  // Interception des erreurs de tuiles Mapbox (401/403) avec repli transparent sur Satellite Direct
-  const handleMapError = (e: any) => {
-    const status = e?.error?.status || e?.status;
-    const msg = e?.error?.message || e?.message || '';
-    if (status === 401 || status === 403 || msg.includes('Forbidden') || msg.includes('Unauthorized')) {
-      if (mapStyleType === 'satellite' && satelliteProvider === 'mapbox') {
-        setMapNotice('Tuiles satellite Mapbox bloquées (quota/droits). Bascule automatique en cours sur Satellite HD Direct (ESRI)...');
-        handleToggleSatelliteProvider('direct');
-      }
+      map.setStyle(MAP_STYLES[nextType]);
     }
   };
 
@@ -297,12 +168,10 @@ const MapContainer: React.FC = () => {
       localStorage.setItem('mji_safi_mapbox_token', inputToken.trim());
       setCustomToken(inputToken.trim());
       setTokenModalOpen(false);
-      setMapNotice('Token Mapbox mis à jour avec succès.');
-      setTimeout(() => setMapNotice(null), 5000);
     }
   };
 
-  // Test complet des scopes et de la facturation raster du token Mapbox
+  // Test complet des scopes du token Mapbox
   const handleTestTokenScopes = async (tokenToTest: string) => {
     const clean = tokenToTest.trim();
     if (!clean || !clean.startsWith('pk.')) {
@@ -313,7 +182,6 @@ const MapContainer: React.FC = () => {
 
     setTestStatus('testing');
     try {
-      // Test 1: Tuiles vectorielles
       const resVector = await fetch(
         `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${clean}`
       );
@@ -323,17 +191,16 @@ const MapContainer: React.FC = () => {
         return;
       }
 
-      // Test 2: Tuiles raster satellite Maxar (Goma)
       const resRaster = await fetch(
         `https://api.mapbox.com/v4/mapbox.satellite/15/19044/16689@2x.jpg90?access_token=${clean}`
       );
       if (resRaster.ok) {
         setTestStatus('success');
-        setTestMessage('Jeton parfaitement valide ! Tuiles vectorielles et tuiles satellite raster autorisées.');
+        setTestMessage('Jeton parfaitement valide ! Tuiles vectorielles et tuiles satellite Maxar autorisées.');
       } else {
         setTestStatus('raster_error');
         setTestMessage(
-          `Tuiles vectorielles autorisées, mais tuiles satellite raster bloquées (HTTP ${resRaster.status}). Cause fréquente : absence des scopes styles:tiles / tilesets:read ou compte Mapbox non vérifié. Le mode Satellite HD Direct (ESRI) est recommandé.`
+          `Tuiles vectorielles autorisées, mais tuiles satellite raster bloquées (HTTP ${resRaster.status}). Vérifiez que les scopes styles:tiles et tilesets:read sont bien cochés sur account.mapbox.com.`
         );
       }
     } catch (err: any) {
@@ -387,34 +254,11 @@ const MapContainer: React.FC = () => {
   return (
     <Box style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
       {/* ------------------------------------------------------------- */}
-      {/* CAS 1 : TOKEN MAPBOX VALIDE OU MOTEUR SATELLITE DIRECT         */}
+      {/* CAS 1 : TOKEN MAPBOX VALIDE -> RENDU OFFICIEL PROPRE           */}
       {/* ------------------------------------------------------------- */}
       {isRealToken ? (
         <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
-          {/* Notification discrète d'état ou d'auto-bascule */}
-          {mapNotice && (
-            <Alert
-              icon={<IconInfoCircle size={16} />}
-              color="teal"
-              radius="md"
-              withCloseButton
-              onClose={() => setMapNotice(null)}
-              style={{
-                position: 'absolute',
-                top: 76,
-                left: 14,
-                zIndex: 40,
-                maxWidth: 480,
-                boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
-              }}
-            >
-              <Text size="xs" fw={600}>
-                {mapNotice}
-              </Text>
-            </Alert>
-          )}
-
-          {/* Barre de contrôle supérieure : Sélecteur de style et Recadrage Goma */}
+          {/* Barre de contrôle supérieure épurée et professionnelle */}
           <Paper
             p="xs"
             radius="md"
@@ -427,7 +271,7 @@ const MapContainer: React.FC = () => {
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
               border: '1px solid rgba(220, 225, 230, 0.9)',
-              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08)',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06)',
             }}
           >
             <Group gap="xs" wrap="wrap">
@@ -435,26 +279,24 @@ const MapContainer: React.FC = () => {
                 Cible : Ville de Goma
               </Badge>
 
-              {/* Sélecteur de style haute visibilité avec sélection active nette */}
+              {/* Sélecteur épuré : Satellite HD ou Rues Urbaines uniquement */}
               <SegmentedControl
                 size="xs"
                 color="teal"
                 value={mapStyleType}
                 onChange={(val: any) => handleStyleChange(val)}
                 data={[
-                  { label: '🛰️ Satellite Toits HD', value: 'satellite' },
-                  { label: '🛸 Sci-Fi Tactique 3D', value: 'scifi' },
-                  { label: '🗺️ Rues & Cadastre', value: 'streets' },
+                  { label: '🛰️ Vue Satellite HD', value: 'satellite' },
+                  { label: '🗺️ Rues Urbaines', value: 'streets' },
                 ]}
                 styles={{
                   root: {
                     backgroundColor: '#e6fcf5',
                     border: '1.5px solid #20c997',
-                    boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.06)',
                   },
                   indicator: {
                     backgroundColor: '#0ca678',
-                    boxShadow: '0 2px 8px rgba(12, 166, 120, 0.5)',
+                    boxShadow: '0 2px 8px rgba(12, 166, 120, 0.45)',
                   },
                   label: {
                     fontWeight: 700,
@@ -463,38 +305,7 @@ const MapContainer: React.FC = () => {
                 }}
               />
 
-              {/* Sélecteur de source satellite lorsqu'on est en mode Satellite */}
-              {mapStyleType === 'satellite' && (
-                <Tooltip label="Basculez entre la source HD Directe (ESRI sans blocage de quota) ou le flux officiel Mapbox">
-                  <Button
-                    size="xs"
-                    variant="light"
-                    color={satelliteProvider === 'direct' ? 'teal' : 'blue'}
-                    leftSection={<IconRefresh size={12} />}
-                    onClick={() =>
-                      handleToggleSatelliteProvider(
-                        satelliteProvider === 'direct' ? 'mapbox' : 'direct'
-                      )
-                    }
-                  >
-                    {satelliteProvider === 'direct' ? 'Source : Directe HD' : 'Source : Mapbox Sat'}
-                  </Button>
-                </Tooltip>
-              )}
-
-              <Tooltip label="Basculer la perspective 3D isométrique avec extrusion des bâtiments">
-                <Button
-                  size="xs"
-                  variant={is3D ? 'filled' : 'light'}
-                  color={is3D ? 'indigo' : 'gray'}
-                  leftSection={<Icon3dCubeSphere size={14} />}
-                  onClick={handleToggle3D}
-                >
-                  {is3D ? '3D Active' : 'Vue 3D'}
-                </Button>
-              </Tooltip>
-
-              <Tooltip label="Grossissement maximal HD au niveau des rues et toitures de parcelles">
+              <Tooltip label="Grossissement HD direct au niveau des rues, habitations et toitures">
                 <Button
                   size="xs"
                   variant="subtle"
@@ -502,7 +313,7 @@ const MapContainer: React.FC = () => {
                   leftSection={<IconZoomIn size={14} />}
                   onClick={handleZoomBatimentsHD}
                 >
-                  Zoom Bâtiments HD
+                  Zoom Toits HD
                 </Button>
               </Tooltip>
 
@@ -518,7 +329,7 @@ const MapContainer: React.FC = () => {
                 </Button>
               </Tooltip>
 
-              <Tooltip label="Configurer et diagnostiquer les scopes du Token Mapbox">
+              <Tooltip label="Configurer le jeton d'accès Mapbox">
                 <ActionIcon
                   size="input-xs"
                   variant="light"
@@ -535,54 +346,20 @@ const MapContainer: React.FC = () => {
             ref={mapRef}
             initialViewState={initialViewState}
             style={{ width: '100%', height: '100%' }}
-            mapStyle={currentMapStyle}
+            mapStyle={MAP_STYLES[mapStyleType]}
             mapboxAccessToken={customToken}
-            maxBounds={GOMA_BOUNDS} // Verrouille la caméra strictement sur Goma
+            maxBounds={GOMA_BOUNDS} // Verrouille strictement sur Goma
             minZoom={12} // Interdit de dézoomer hors de Goma
-            maxZoom={22} // Zoom maximal HD permettant de voir les routes, ruelles et parcelles
-            maxPitch={85} // Permet l'inclinaison 3D perspective
-            fadeDuration={0} // Supprime le délai d'estompement des tuiles pour affichage instantané
-            renderWorldCopies={false} // Désactive la duplication du globe hors RDC
-            maxTileCacheSize={100} // Cache étendu de 100 tuiles en RAM
+            maxZoom={22} // Zoom maximal HD permettant de voir les ruelles, maisons et parcelles
+            maxPitch={0} // Verrouille à plat en 2D pour éliminer toute inclinaison parasite
+            dragRotate={false} // Désactive la rotation pour une navigation stable
+            touchPitch={undefined}
+            fadeDuration={0} // Affichage instantané des tuiles
+            renderWorldCopies={false}
+            maxTileCacheSize={100}
             crossSourceCollisions={false}
-            onLoad={handleMapStyleData}
-            onStyleData={handleMapStyleData}
-            onError={handleMapError}
           >
-            <NavigationControl position="top-right" />
-
-            {/* Calque 3D des Bâtiments Haute Définition (chargé uniquement si la source composite est prête) */}
-            {isStyleLoaded && hasCompositeSource && (
-              <Layer
-                id="3d-buildings"
-                source="composite"
-                source-layer="building"
-                filter={['==', 'extrude', 'true']}
-                type="fill-extrusion"
-                minzoom={12.5}
-                paint={{
-                  'fill-extrusion-color': [
-                    'interpolate',
-                    ['linear'],
-                    ['get', 'height'],
-                    0, mapStyleType === 'scifi' ? '#38bdf8' : '#e2e8f0',
-                    10, mapStyleType === 'scifi' ? '#0284c7' : '#cbd5e1',
-                    25, mapStyleType === 'scifi' ? '#0369a1' : '#94a3b8',
-                    50, mapStyleType === 'scifi' ? '#0c4a6e' : '#64748b',
-                  ],
-                  'fill-extrusion-height': [
-                    'interpolate',
-                    ['linear'],
-                    ['zoom'],
-                    12.5, 2,
-                    14, ['coalesce', ['get', 'height'], 6],
-                    16, ['coalesce', ['get', 'height'], 9],
-                  ],
-                  'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-                  'fill-extrusion-opacity': is3D ? 0.85 : 0.40,
-                }}
-              />
-            )}
+            <NavigationControl position="top-right" showCompass={false} />
 
             {/* Calque de délimitation de la zone de collecte de Goma */}
             <Source id="goma-boundary-source" type="geojson" data={GOMA_ZONE_GEOJSON}>
@@ -592,7 +369,7 @@ const MapContainer: React.FC = () => {
                 type="fill"
                 paint={{
                   'fill-color': '#12b886',
-                  'fill-opacity': mapStyleType === 'satellite' ? 0.01 : 0.05,
+                  'fill-opacity': mapStyleType === 'satellite' ? 0.01 : 0.04,
                 }}
               />
               {/* Ligne de délimitation de la ville */}
@@ -621,8 +398,8 @@ const MapContainer: React.FC = () => {
               <Tooltip label={`${departureCoords.nom} (Départ/Arrivée)`} withArrow position="top">
                 <div
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: 38,
+                    height: 38,
                     borderRadius: '50%',
                     backgroundColor: departureCoords.isCustom ? '#1864ab' : '#1b4332',
                     border: '3px solid white',
@@ -634,7 +411,7 @@ const MapContainer: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  <IconBuildingWarehouse size={22} />
+                  <IconBuildingWarehouse size={20} />
                 </div>
               </Tooltip>
             </Marker>
@@ -740,7 +517,7 @@ const MapContainer: React.FC = () => {
             </Group>
 
             <Text size="xs" c="dimmed" mb={8}>
-              Pour afficher les tuiles routières et vectorielles Mapbox, saisissez votre jeton public obtenu gratuitement sur mapbox.com.
+              Pour afficher les tuiles routières et la vue satellite HD, saisissez votre jeton public obtenu gratuitement sur mapbox.com.
             </Text>
 
             <Stack gap="xs">
@@ -919,7 +696,7 @@ const MapContainer: React.FC = () => {
               <IconKey size={18} />
             </ThemeIcon>
             <Text fw={700} size="sm">
-              Configuration & Diagnostic du Jeton Mapbox
+              Configuration du Jeton Mapbox
             </Text>
           </Group>
         }
@@ -928,7 +705,7 @@ const MapContainer: React.FC = () => {
       >
         <Stack gap="md">
           <Text size="xs" c="dimmed">
-            Mapbox sépare les autorisations vectorielles et raster. Pour afficher les tuiles satellite Maxar, votre jeton doit comporter les scopes <code>styles:tiles</code> et <code>tilesets:read</code> sur votre compte Mapbox.
+            Pour afficher l'imagerie satellite officielle Mapbox et le cadastre routier sans watermark, utilisez un jeton public Mapbox valide.
           </Text>
 
           <TextInput
@@ -986,19 +763,16 @@ const MapContainer: React.FC = () => {
 
           <Box p="xs" style={{ backgroundColor: '#f8f9fa', borderRadius: 8 }}>
             <Text size="xs" fw={700} mb={4} c="dark.4">
-              Pistes de résolution Mapbox :
+              Pour vérifier vos autorisations Mapbox :
             </Text>
             <Text size="xs" c="dimmed">
-              1. Rendez-vous sur votre console{' '}
+              1. Consultez votre compte sur{' '}
               <a href="https://account.mapbox.com/access-tokens/" target="_blank" rel="noreferrer" style={{ color: '#0ca678', fontWeight: 600 }}>
                 account.mapbox.com/access-tokens <IconExternalLink size={11} style={{ verticalAlign: 'middle' }} />
               </a>.
             </Text>
             <Text size="xs" c="dimmed">
-              2. Vérifiez que les scopes suivants sont bien cochés : <b>styles:read</b>, <b>styles:tiles</b>, <b>tilesets:read</b>.
-            </Text>
-            <Text size="xs" c="dimmed">
-              3. Si votre compte gratuit n'a pas de moyen de paiement associé, Mapbox bloque automatiquement les tuiles satellite raster. Dans ce cas, laissez le sélecteur sur <b>Source : Directe HD</b> (ArcGIS/ESRI) : l'affichage satellite fonctionnera parfaitement sans frais ni blocage.
+              2. Assurez-vous que les scopes <b>styles:read</b>, <b>styles:tiles</b> et <b>tilesets:read</b> sont activés.
             </Text>
           </Box>
         </Stack>
