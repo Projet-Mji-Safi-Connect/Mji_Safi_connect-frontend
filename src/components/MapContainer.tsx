@@ -47,8 +47,8 @@ const DEPOT_COORDS = {
 
 // ---------------------------------------------------------------------------
 // STYLE SATELLITE ULTRA-HD RETINA (TOITS & PARCELLES SUR-ÉCHANTILLONNÉS)
-// Tuiles 512x512 haute densité (&scale=2) dans une grille 256px :
-// Résolution doublée (2x/Retina), piqué photographique maximal, aucun flou.
+// Tuiles 512x512 haute densité (&scale=2) dans une grille 256px avec
+// correction colorimétrique : ombres débouchées, piqué rehaussé, clarté maximale.
 // ---------------------------------------------------------------------------
 const SATELLITE_HD_HYBRID_STYLE: any = {
   version: 8,
@@ -77,9 +77,11 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
       paint: {
         'raster-opacity': 1.0,
         'raster-resampling': 'linear',
-        'raster-contrast': 0.12,   // Rehausse le piqué des arêtes de toitures et des parcelles
-        'raster-saturation': 0.15, // Couleurs éclatantes et naturelles
-        'raster-fade-duration': 0, // Affichage immédiat et net sans flou de transition
+        'raster-contrast': 0.20,        // Découpe chirurgicale des arêtes de toitures et des parcelles
+        'raster-saturation': 0.25,      // Couleurs riches et vivantes
+        'raster-brightness-min': 0.10,  // Débouche les ombres sombres et les sols basaltiques pour une clarté lumineuse
+        'raster-brightness-max': 1.0,   // Éclat maximal des surfaces éclairées
+        'raster-fade-duration': 0,      // Affichage immédiat et net sans flou
       },
     },
   ],
@@ -184,7 +186,7 @@ const MapContainer: React.FC = () => {
     if (mapRef.current) {
       mapRef.current.flyTo({
         center: [29.2228, -1.6792],
-        zoom: 18.0,
+        zoom: 18.5,
         pitch: 0,
         bearing: 0,
         duration: 1200,
@@ -385,7 +387,11 @@ const MapContainer: React.FC = () => {
           <Map
             ref={mapRef}
             initialViewState={initialViewState}
-            style={{ width: '100%', height: '100%' }}
+            style={{
+              width: '100%',
+              height: '100%',
+              filter: mapStyleType === 'satellite' ? 'contrast(1.05) brightness(1.06) saturate(1.08)' : 'none',
+            }}
             mapStyle={MAP_STYLES[mapStyleType]}
             mapboxAccessToken={customToken}
             maxBounds={GOMA_BOUNDS} // Verrouille strictement sur Goma
@@ -409,7 +415,7 @@ const MapContainer: React.FC = () => {
                 type="fill"
                 paint={{
                   'fill-color': '#12b886',
-                  'fill-opacity': mapStyleType === 'satellite' ? 0.01 : 0.04,
+                  'fill-opacity': mapStyleType === 'satellite' ? 0.0 : 0.04,
                 }}
               />
               {/* Ligne de délimitation de la ville */}
