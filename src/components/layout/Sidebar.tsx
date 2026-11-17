@@ -154,10 +154,10 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleGenererTournee = async () => {
-    // Point de départ et siège officiel de la flotte : Campus ULPGL Salomon
-    const departLat = -1.6792;
-    const departLon = 29.2228;
-    const nomDepart = 'ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées';
+    // Point de départ et siège officiel de la flotte : Campus Salomon (ULPGL) - 061, Goma
+    const departLat = -1.65854;
+    const departLon = 29.18286;
+    const nomDepart = 'Campus Salomon (ULPGL) — Faculté des Sciences et Technologies Appliquées (061, Goma)';
 
     if (typeGeneration === 'multi') {
       const activeIds = chauffeursActifs.map((c) => c.id);
@@ -416,13 +416,13 @@ export const Sidebar: React.FC = () => {
                       </Box>
                       <Box style={{ flex: 1, minWidth: 0 }}>
                         <Text size="xs" fw={700} c="dark.8" lineClamp={1}>
-                          ULPGL — Campus Salomon
+                          ULPGL — Campus Salomon (061, Goma)
                         </Text>
                         <Text size="11px" c="dimmed" lineClamp={1}>
                           Faculté des Sciences et Technologies Appliquées
                         </Text>
                         <Text size="10px" c="teal.8" fw={500}>
-                          Départ de toute la flotte (-1.6792, 29.2228)
+                          Départ de toute la flotte (-1.6585, 29.1829)
                         </Text>
                       </Box>
                     </Group>

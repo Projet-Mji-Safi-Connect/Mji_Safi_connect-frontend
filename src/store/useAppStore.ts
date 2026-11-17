@@ -74,9 +74,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedChauffeur: null,
   filtreEtat: 'tous',
   coordonneesEntreprise: {
-    latitude: -1.6792,
-    longitude: 29.2228,
-    nom: 'Campus ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées',
+    latitude: -1.65854,
+    longitude: 29.18286,
+    nom: 'Campus Salomon (ULPGL) — Faculté des Sciences et Technologies Appliquées (061, Goma)',
   },
 
   isLoadingPoubelles: false,

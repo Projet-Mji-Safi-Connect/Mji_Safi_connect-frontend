@@ -4,9 +4,9 @@ import type { FeatureCollection, LineString, Feature } from 'geojson';
 import { useAppStore } from '../store/useAppStore';
 import { getPaletteChauffeur } from '../utils/colors';
 
-// Coordonnées du Dépôt Central ULPGL
-const DEPOT_LATITUDE = -1.6792;
-const DEPOT_LONGITUDE = 29.2228;
+// Coordonnées du Dépôt Central ULPGL Campus Salomon (061, Goma)
+const DEPOT_LATITUDE = -1.65854;
+const DEPOT_LONGITUDE = 29.18286;
 
 interface RouteLayerProps {
   geojson?: any | null;

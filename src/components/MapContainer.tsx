@@ -38,11 +38,11 @@ import RouteLayer from './RouteLayer';
 import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS, GOMA_REPERES_GEOJSON } from '../data/gomaBoundary';
 import { getPaletteChauffeur } from '../utils/colors';
 
-// Coordonnées du Dépôt Central & Siège de l'Entreprise (Campus ULPGL Salomon)
+// Coordonnées exactes du Dépôt Central & Siège de l'Entreprise (Campus Salomon ULPGL - 061, Goma)
 const DEPOT_COORDS = {
-  latitude: -1.6792,
-  longitude: 29.2228,
-  nom: 'Campus ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées',
+  latitude: -1.65854,
+  longitude: 29.18286,
+  nom: 'Campus Salomon (ULPGL) — Faculté des Sciences et Technologies Appliquées (061, Goma)',
 };
 
 // ---------------------------------------------------------------------------
@@ -120,11 +120,11 @@ const MapContainer: React.FC = () => {
   const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'raster_error' | 'invalid'>('idle');
   const [testMessage, setTestMessage] = useState<string>('');
 
-  // Position par défaut centrée sur les quartiers résidentiels de Goma à fort grossissement HD
+  // Position par défaut centrée sur le Campus Salomon ULPGL (Siège Flotte 061, Goma)
   const initialViewState = {
-    latitude: -1.6792,
-    longitude: 29.2228,
-    zoom: 15.5, // Grossissement direct permettant de voir immédiatement les toits des maisons et parcelles
+    latitude: -1.65854,
+    longitude: 29.18286,
+    zoom: 16.5, // Grossissement direct permettant de voir immédiatement les toits des bâtiments du campus
     pitch: 0,   // Vue du dessus à plat (2D professionnelle, nette et sans déformation)
     bearing: 0,
   };
@@ -180,11 +180,11 @@ const MapContainer: React.FC = () => {
     }
   };
 
-  // Zoom direct HD Bâtiments, Maisons et Toitures (vue 2D du dessus)
+  // Zoom direct HD Bâtiments, Maisons et Toitures (centré sur le Campus Salomon ULPGL - 061, Goma)
   const handleZoomBatimentsHD = () => {
     if (mapRef.current) {
       mapRef.current.flyTo({
-        center: [29.2228, -1.6792],
+        center: [DEPOT_COORDS.longitude, DEPOT_COORDS.latitude],
         zoom: 18.5,
         pitch: 0,
         bearing: 0,

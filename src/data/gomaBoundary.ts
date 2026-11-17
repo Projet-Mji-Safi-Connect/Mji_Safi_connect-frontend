@@ -821,8 +821,8 @@ export const GOMA_REPERES_GEOJSON: any = {
     // --- REPÈRES MAJEURS & INFRASTRUCTURES ---
     {
       type: 'Feature',
-      properties: { nom: 'Campus Salomon (ULPGL)', categorie: 'repere', label: '🎓 Campus Salomon (ULPGL - Siège Flotte)' },
-      geometry: { type: 'Point', coordinates: [29.2228, -1.6792] },
+      properties: { nom: 'Campus Salomon (ULPGL)', categorie: 'repere', label: '🎓 Campus Salomon ULPGL — Siège Flotte (061, Goma)' },
+      geometry: { type: 'Point', coordinates: [29.18286, -1.65854] },
     },
     {
       type: 'Feature',
