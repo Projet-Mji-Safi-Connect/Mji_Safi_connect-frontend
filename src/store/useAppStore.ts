@@ -73,7 +73,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedPoubelle: null,
   selectedChauffeur: null,
   filtreEtat: 'tous',
-  coordonneesEntreprise: null,
+  coordonneesEntreprise: {
+    latitude: -1.6792,
+    longitude: 29.2228,
+    nom: 'Campus ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées',
+  },
 
   isLoadingPoubelles: false,
   isLoadingTournee: false,

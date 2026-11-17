@@ -15,7 +15,6 @@ import {
   IconAlertTriangle,
   IconPlus,
   IconUserPlus,
-  IconActivity,
   IconLogout,
   IconRefresh,
   IconKey,
@@ -27,7 +26,6 @@ import { ModalChangerMotDePasse } from '../modals/ModalChangerMotDePasse';
 interface HeaderProps {
   onOpenAjoutPoubelle: () => void;
   onOpenAjoutChauffeur: () => void;
-  onOpenSimulerMesure: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -35,7 +33,6 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   onOpenAjoutPoubelle,
   onOpenAjoutChauffeur,
-  onOpenSimulerMesure,
   sidebarOpen = true,
   onToggleSidebar,
 }) => {
@@ -185,16 +182,6 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* 3. Actions Rapides & Profil */}
       <Group gap="xs">
-        <Button
-          variant="filled"
-          color="orange"
-          size="xs"
-          leftSection={<IconActivity size={14} />}
-          onClick={onOpenSimulerMesure}
-        >
-          Simuler Mesure IoT
-        </Button>
-
         <Button
           variant="default"
           size="xs"

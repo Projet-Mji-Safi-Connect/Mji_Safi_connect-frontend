@@ -38,7 +38,7 @@ import {
   IconRefresh,
   IconPhone,
   IconLock,
-  IconCurrentLocation,
+  IconBuildingWarehouse,
   IconFileText,
   IconEye,
   IconChevronDown,
@@ -79,8 +79,6 @@ export const Sidebar: React.FC = () => {
     desaffecterTournee,
     desaffecterFlotte,
     desaffecterChauffeurTotal,
-    coordonneesEntreprise,
-    setCoordonneesEntreprise,
   } = useAppStore();
 
   const [modeRoutage, setModeRoutage] = useState<'auto' | 'road' | 'haversine'>('auto');
@@ -92,11 +90,6 @@ export const Sidebar: React.FC = () => {
   const [selectedMultiChauffeurIds, setSelectedMultiChauffeurIds] = useState<string[]>([]);
   // Étapes dépliées par tournée dans le mode multi
   const [expandedTourneeId, setExpandedTourneeId] = useState<string | null>(null);
-
-  // Point de départ réel : Position de l'entreprise (GPS réel) vs Dépôt ULPGL
-  const [pointDepartChoix, setPointDepartChoix] = useState<'entreprise' | 'ulpgl'>('entreprise');
-  const [positionGpsDetectee, setPositionGpsDetectee] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [isDetectingGps, setIsDetectingGps] = useState(false);
 
   // Modale de débriefing de mission
   const [tourneeDebriefing, setTourneeDebriefing] = useState<Tournee | null>(null);
@@ -160,52 +153,11 @@ export const Sidebar: React.FC = () => {
     }
   };
 
-  // Détection GPS du siège de l'entreprise (navigateur)
-  const detecterPositionReelle = () => {
-    if (!('geolocation' in navigator)) {
-      alert("La géolocalisation n'est pas supportée par votre navigateur.");
-      return;
-    }
-    setIsDetectingGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = {
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          nom: "Siège Entreprise (Position GPS Réelle)",
-        };
-        setPositionGpsDetectee({ latitude: coords.latitude, longitude: coords.longitude });
-        setCoordonneesEntreprise(coords);
-        setIsDetectingGps(false);
-      },
-      (err) => {
-        console.warn('GPS indisponible, coordonnées Goma par défaut:', err);
-        const fallback = {
-          latitude: -1.6742,
-          longitude: 29.2301,
-          nom: "Siège Entreprise (Goma Centre)",
-        };
-        setPositionGpsDetectee({ latitude: fallback.latitude, longitude: fallback.longitude });
-        setCoordonneesEntreprise(fallback);
-        setIsDetectingGps(false);
-      },
-      { enableHighAccuracy: true, timeout: 6000 }
-    );
-  };
-
   const handleGenererTournee = async () => {
-    const departLat =
-      pointDepartChoix === 'entreprise'
-        ? (positionGpsDetectee?.latitude || coordonneesEntreprise?.latitude || -1.6742)
-        : -1.6792;
-    const departLon =
-      pointDepartChoix === 'entreprise'
-        ? (positionGpsDetectee?.longitude || coordonneesEntreprise?.longitude || 29.2301)
-        : 29.2228;
-    const nomDepart =
-      pointDepartChoix === 'entreprise'
-        ? "Siège de l'Entreprise (Position Réelle)"
-        : 'Dépôt Central ULPGL';
+    // Point de départ et siège officiel de la flotte : Campus ULPGL Salomon
+    const departLat = -1.6792;
+    const departLon = 29.2228;
+    const nomDepart = 'ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées';
 
     if (typeGeneration === 'multi') {
       const activeIds = chauffeursActifs.map((c) => c.id);
@@ -345,7 +297,7 @@ export const Sidebar: React.FC = () => {
                   Génération d'Itinéraire Optimisé
                 </Title>
                 <Text size="xs" c="dimmed" mb="xs">
-                  Résout le TSP / VRP multi-véhicules sur les poubelles au seuil critique ($F \ge 80\%$).
+                  Résout le TSP / VRP multi-véhicules sur les bacs au seuil critique (Remplissage ≥ 80%).
                 </Text>
 
                 <Stack gap="xs">
@@ -430,41 +382,51 @@ export const Sidebar: React.FC = () => {
                     </Box>
                   )}
 
-                  {/* Choix Point de Départ Réel */}
-                  <div>
-                    <Group justify="space-between" mb={3}>
-                      <Text size="xs" fw={600}>
-                        Point de Départ du Véhicule
+                  {/* Point de Départ & Base Flotte Unique */}
+                  <Box
+                    p="xs"
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: 8,
+                      border: '1px solid #bfdbfe',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+                    }}
+                  >
+                    <Group justify="space-between" mb={4}>
+                      <Text size="xs" fw={700} c="blue.9">
+                        Point de Départ & Siège de l'Entreprise
                       </Text>
-                      {pointDepartChoix === 'entreprise' && (
-                        <ActionIcon
-                          size="xs"
-                          variant="subtle"
-                          color="blue"
-                          onClick={detecterPositionReelle}
-                          loading={isDetectingGps}
-                          title="Actualiser ma position GPS"
-                        >
-                          <IconCurrentLocation size={14} />
-                        </ActionIcon>
-                      )}
+                      <Badge size="xs" color="teal" variant="light">
+                        Base Flotte
+                      </Badge>
                     </Group>
-                    <SegmentedControl
-                      size="xs"
-                      fullWidth
-                      value={pointDepartChoix}
-                      onChange={(val: any) => setPointDepartChoix(val)}
-                      data={[
-                        { label: '📍 Siège Entreprise (Mon GPS)', value: 'entreprise' },
-                        { label: '🏢 Dépôt Central ULPGL', value: 'ulpgl' },
-                      ]}
-                    />
-                    {pointDepartChoix === 'entreprise' && positionGpsDetectee && (
-                      <Text size="10px" c="dimmed" mt={2}>
-                        GPS détecté : {positionGpsDetectee.latitude.toFixed(4)}, {positionGpsDetectee.longitude.toFixed(4)}
-                      </Text>
-                    )}
-                  </div>
+                    <Group gap="xs" wrap="nowrap">
+                      <Box
+                        style={{
+                          backgroundColor: '#e7f5ff',
+                          borderRadius: 6,
+                          padding: '6px 8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#1864ab',
+                        }}
+                      >
+                        <IconBuildingWarehouse size={18} />
+                      </Box>
+                      <Box style={{ flex: 1, minWidth: 0 }}>
+                        <Text size="xs" fw={700} c="dark.8" lineClamp={1}>
+                          ULPGL — Campus Salomon
+                        </Text>
+                        <Text size="11px" c="dimmed" lineClamp={1}>
+                          Faculté des Sciences et Technologies Appliquées
+                        </Text>
+                        <Text size="10px" c="teal.8" fw={500}>
+                          Départ de toute la flotte (-1.6792, 29.2228)
+                        </Text>
+                      </Box>
+                    </Group>
+                  </Box>
 
                   <Select
                     size="xs"

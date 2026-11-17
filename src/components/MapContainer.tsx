@@ -38,11 +38,11 @@ import RouteLayer from './RouteLayer';
 import { GOMA_ZONE_GEOJSON, GOMA_BOUNDS } from '../data/gomaBoundary';
 import { getPaletteChauffeur } from '../utils/colors';
 
-// Coordonnées du Dépôt Central (ULPGL Goma)
+// Coordonnées du Dépôt Central & Siège de l'Entreprise (Campus ULPGL Salomon)
 const DEPOT_COORDS = {
   latitude: -1.6792,
   longitude: 29.2228,
-  nom: 'Dépôt Central ULPGL Goma',
+  nom: 'Campus ULPGL / Campus Salomon / Faculté des Sciences et Technologies Appliquées',
 };
 
 // ---------------------------------------------------------------------------
@@ -102,7 +102,6 @@ const MapContainer: React.FC = () => {
     tourneeActive,
     tourneesMultiActives,
     vueTourneeSelectionnee,
-    coordonneesEntreprise,
   } = useAppStore();
   const [showDepotPopup, setShowDepotPopup] = useState(false);
 
@@ -130,29 +129,13 @@ const MapContainer: React.FC = () => {
     bearing: 0,
   };
 
-  // Point de départ réel et dynamique (Siège de l'entreprise ou Dépôt)
+  // Point de départ réel et unique de la flotte : Campus ULPGL Salomon
   const departureCoords = useMemo(() => {
-    if (tourneeActive?.depot_depart_latitude && tourneeActive?.depot_depart_longitude) {
-      return {
-        latitude: tourneeActive.depot_depart_latitude,
-        longitude: tourneeActive.depot_depart_longitude,
-        nom: tourneeActive.nom_point_depart || "Siège Entreprise (Départ Réel Tournée)",
-        isCustom: true,
-      };
-    }
-    if (coordonneesEntreprise) {
-      return {
-        latitude: coordonneesEntreprise.latitude,
-        longitude: coordonneesEntreprise.longitude,
-        nom: coordonneesEntreprise.nom || "Siège Entreprise (Position Réelle)",
-        isCustom: true,
-      };
-    }
     return {
       ...DEPOT_COORDS,
       isCustom: false,
     };
-  }, [tourneeActive, coordonneesEntreprise]);
+  }, []);
 
   // Centrage dynamique et précis sur la poubelle sélectionnée (zoom jusqu'à la parcelle)
   useEffect(() => {
@@ -471,17 +454,15 @@ const MapContainer: React.FC = () => {
                 closeOnClick={false}
               >
                 <Box p={6}>
-                  <Text fw={700} size="sm" c={departureCoords.isCustom ? 'blue.9' : 'teal.9'}>
+                  <Text fw={700} size="sm" c="teal.9">
                     {departureCoords.nom}
                   </Text>
                   <Text size="xs" c="dimmed">
-                    {departureCoords.isCustom
-                      ? 'Localisation réelle du siège / base de départ du camion'
-                      : 'Base de départ du véhicule benne & serveur central'}
+                    Siège de l'entreprise & base de départ de toute la flotte Mji Safi Connect
                   </Text>
                   <Group gap={6} mt={6}>
-                    <Badge color={departureCoords.isCustom ? 'blue' : 'green'} size="xs">
-                      v0 (Point de Départ)
+                    <Badge color="green" size="xs">
+                      v0 (Siège Entreprise & Dépôt Flotte)
                     </Badge>
                     <Badge color="gray" size="xs" variant="outline">
                       {departureCoords.latitude.toFixed(4)}, {departureCoords.longitude.toFixed(4)}

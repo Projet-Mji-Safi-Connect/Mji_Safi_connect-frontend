@@ -13,9 +13,6 @@ const ModalAjoutPoubelle = lazy(() =>
 const ModalAjoutChauffeur = lazy(() =>
   import('./components/modals/ModalAjoutChauffeur').then((m) => ({ default: m.ModalAjoutChauffeur }))
 );
-const ModalSimulationMesure = lazy(() =>
-  import('./components/modals/ModalSimulationMesure').then((m) => ({ default: m.ModalSimulationMesure }))
-);
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
@@ -44,7 +41,6 @@ const AdminDashboard: React.FC = () => {
 
   const [modalPoubelleOpen, setModalPoubelleOpen] = useState(false);
   const [modalChauffeurOpen, setModalChauffeurOpen] = useState(false);
-  const [modalMesureOpen, setModalMesureOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const handleToggleSidebar = () => {
@@ -110,7 +106,6 @@ const AdminDashboard: React.FC = () => {
           onToggleSidebar={handleToggleSidebar}
           onOpenAjoutPoubelle={() => setModalPoubelleOpen(true)}
           onOpenAjoutChauffeur={() => setModalChauffeurOpen(true)}
-          onOpenSimulerMesure={() => setModalMesureOpen(true)}
         />
       </AppShell.Header>
 
@@ -134,12 +129,6 @@ const AdminDashboard: React.FC = () => {
           <ModalAjoutChauffeur
             opened={modalChauffeurOpen}
             onClose={() => setModalChauffeurOpen(false)}
-          />
-        )}
-        {modalMesureOpen && (
-          <ModalSimulationMesure
-            opened={modalMesureOpen}
-            onClose={() => setModalMesureOpen(false)}
           />
         )}
       </Suspense>
