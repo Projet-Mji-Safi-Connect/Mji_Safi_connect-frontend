@@ -28,12 +28,16 @@ interface HeaderProps {
   onOpenAjoutPoubelle: () => void;
   onOpenAjoutChauffeur: () => void;
   onOpenSimulerMesure: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   onOpenAjoutPoubelle,
   onOpenAjoutChauffeur,
   onOpenSimulerMesure,
+  sidebarOpen = true,
+  onToggleSidebar,
 }) => {
   const { user, logout } = useAuthStore();
   const { poubelles, poubellesACollecter, actualiserDonnees } = useAppStore();
@@ -73,19 +77,41 @@ export const Header: React.FC<HeaderProps> = ({
     >
       {/* 1. Titre & Identité */}
       <Group gap="sm">
-        <Box
-          style={{
-            background: 'linear-gradient(135deg, #1864ab 0%, #1c7ed6 100%)',
-            color: '#fff',
-            borderRadius: 10,
-            padding: '7px 10px',
-            display: 'flex',
-            alignItems: 'center',
-            boxShadow: '0 2px 8px rgba(28, 126, 214, 0.3)',
-          }}
+        <Tooltip
+          label={
+            sidebarOpen
+              ? 'Cliquez pour masquer le panneau latéral (Plein écran carte)'
+              : 'Cliquez pour réafficher le panneau latéral (Tournées, Bacs)'
+          }
+          withArrow
+          position="bottom-start"
         >
-          <IconTrash size={22} />
-        </Box>
+          <Box
+            component="button"
+            onClick={onToggleSidebar}
+            aria-label={sidebarOpen ? 'Masquer le panneau latéral' : 'Afficher le panneau latéral'}
+            style={{
+              background: sidebarOpen
+                ? 'linear-gradient(135deg, #1864ab 0%, #1c7ed6 100%)'
+                : 'linear-gradient(135deg, #0ca678 0%, #20c997 100%)',
+              color: '#fff',
+              borderRadius: 10,
+              padding: '7px 10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: sidebarOpen
+                ? '0 2px 8px rgba(28, 126, 214, 0.35)'
+                : '0 2px 10px rgba(12, 166, 120, 0.55)',
+              cursor: 'pointer',
+              border: 'none',
+              outline: 'none',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+            }}
+          >
+            <IconTrash size={22} />
+          </Box>
+        </Tooltip>
         <Box>
           <Group gap="xs">
             <Title order={4} style={{ color: '#0f172a', fontWeight: 800, letterSpacing: -0.5 }}>
@@ -94,6 +120,17 @@ export const Header: React.FC<HeaderProps> = ({
             <Badge size="xs" color="teal" variant="light" style={{ textTransform: 'none', fontWeight: 600 }}>
               ● Goma IoT en ligne
             </Badge>
+            {!sidebarOpen && (
+              <Badge
+                size="xs"
+                color="teal"
+                variant="filled"
+                style={{ textTransform: 'none', fontWeight: 700, cursor: 'pointer' }}
+                onClick={onToggleSidebar}
+              >
+                Carte Plein Écran (cliquez poubelle pour réafficher)
+              </Badge>
+            )}
           </Group>
           <Text size="11px" c="dimmed" style={{ letterSpacing: 0.2 }}>
             Supervision et Optimisation des Déchets Ménagers

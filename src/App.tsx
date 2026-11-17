@@ -45,6 +45,18 @@ const AdminDashboard: React.FC = () => {
   const [modalPoubelleOpen, setModalPoubelleOpen] = useState(false);
   const [modalChauffeurOpen, setModalChauffeurOpen] = useState(false);
   const [modalMesureOpen, setModalMesureOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const handleToggleSidebar = () => {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      // Déclencher le redimensionnement du canvas Mapbox (immédiat et après fin de transition CSS)
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 200);
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 350);
+      return next;
+    });
+  };
 
   useEffect(() => {
     checkAuth();
@@ -85,18 +97,24 @@ const AdminDashboard: React.FC = () => {
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: 380, breakpoint: 'sm' }}
+      navbar={{
+        width: 380,
+        breakpoint: 'sm',
+        collapsed: { desktop: !sidebarOpen, mobile: !sidebarOpen },
+      }}
       padding={0}
     >
       <AppShell.Header>
         <Header
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={handleToggleSidebar}
           onOpenAjoutPoubelle={() => setModalPoubelleOpen(true)}
           onOpenAjoutChauffeur={() => setModalChauffeurOpen(true)}
           onOpenSimulerMesure={() => setModalMesureOpen(true)}
         />
       </AppShell.Header>
 
-      <AppShell.Navbar p={0} style={{ zIndex: 100 }}>
+      <AppShell.Navbar p={0} style={{ zIndex: 100, transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)' }}>
         <Sidebar />
       </AppShell.Navbar>
 
