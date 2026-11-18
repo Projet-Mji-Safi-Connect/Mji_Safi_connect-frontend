@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import Map, { NavigationControl, Marker, Popup, Source, Layer, type MapRef } from 'react-map-gl/mapbox';
+import Map, { Marker, Popup, Source, Layer, type MapRef } from 'react-map-gl/mapbox';
 import {
   Badge,
   Box,
@@ -13,7 +13,6 @@ import {
   ThemeIcon,
   Progress,
   Divider,
-  SegmentedControl,
   Modal,
   Stack,
   Alert,
@@ -27,10 +26,11 @@ import {
   IconTrash,
   IconCpu,
   IconFocusCentered,
-  IconZoomIn,
   IconAlertCircle,
   IconExternalLink,
   IconRefresh,
+  IconPlus,
+  IconMinus,
 } from '@tabler/icons-react';
 import { useAppStore } from '../store/useAppStore';
 import BinMarker from './BinMarker';
@@ -102,11 +102,12 @@ const MapContainer: React.FC = () => {
     tourneeActive,
     tourneesMultiActives,
     vueTourneeSelectionnee,
+    mapStyleType,
+    setMapStyleType,
+    mapFlyToTarget,
+    setMapFlyToTarget,
   } = useAppStore();
   const [showDepotPopup, setShowDepotPopup] = useState(false);
-
-  // Style de carte : Vue Satellite HD ou Rues Urbaines (Sci-Fi et 3D retirés)
-  const [mapStyleType, setMapStyleType] = useState<'satellite' | 'streets'>('satellite');
 
   // Token Mapbox
   const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
@@ -166,6 +167,21 @@ const MapContainer: React.FC = () => {
       });
     }
   }, [selectedPoubelle]);
+
+  // Déplacement fluide vers une cible envoyée par le menu Google Maps ou la recherche
+  useEffect(() => {
+    if (mapFlyToTarget && mapRef.current) {
+      mapRef.current.flyTo({
+        center: [mapFlyToTarget.longitude, mapFlyToTarget.latitude],
+        zoom: mapFlyToTarget.zoom ?? 18.5,
+        pitch: 0,
+        bearing: 0,
+        duration: 1200,
+        essential: true,
+      });
+      setMapFlyToTarget(null);
+    }
+  }, [mapFlyToTarget, setMapFlyToTarget]);
 
   // Recadrer sur toute la ville de Goma
   const handleRecadrerGoma = () => {
@@ -299,88 +315,133 @@ const MapContainer: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {isRealToken ? (
         <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
-          {/* Barre de contrôle supérieure épurée et professionnelle */}
+          {/* Boîte Calques style Google Maps (Bas-Gauche) */}
+          <Tooltip label={mapStyleType === 'satellite' ? "Basculer vers Rues & Cadastre" : "Basculer vers Satellite HD Toits"} position="top-start" withArrow>
+            <Paper
+              component="button"
+              onClick={() => handleStyleChange(mapStyleType === 'satellite' ? 'streets' : 'satellite')}
+              style={{
+                position: 'absolute',
+                bottom: 24,
+                left: 16,
+                zIndex: 40,
+                width: 60,
+                height: 60,
+                borderRadius: 14,
+                overflow: 'hidden',
+                border: '2.5px solid #ffffff',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+                cursor: 'pointer',
+                padding: 0,
+                background: mapStyleType === 'satellite'
+                  ? 'url("https://a.tile.openstreetmap.org/15/19044/16689.png") center/cover no-repeat'
+                  : 'linear-gradient(135deg, #1864ab 0%, #0ca678 100%)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                transition: 'transform 0.15s ease',
+              }}
+            >
+              <Box
+                style={{
+                  width: '100%',
+                  backgroundColor: 'rgba(0, 0, 0, 0.68)',
+                  color: '#ffffff',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  textAlign: 'center',
+                  padding: '2px 0',
+                }}
+              >
+                Calques
+              </Box>
+            </Paper>
+          </Tooltip>
+
+          {/* Contrôles de Navigation & Zoom style Google Maps (Bas-Droite) */}
           <Paper
-            p="xs"
+            shadow="md"
             radius="md"
             style={{
               position: 'absolute',
-              top: 14,
-              left: 14,
-              zIndex: 30,
-              backgroundColor: 'rgba(255, 255, 255, 0.94)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              border: '1px solid rgba(220, 225, 230, 0.9)',
-              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06)',
+              bottom: 24,
+              right: 16,
+              zIndex: 40,
+              backgroundColor: '#ffffff',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+              overflow: 'hidden',
+              borderRadius: 10,
             }}
           >
-            <Group gap="xs" wrap="wrap">
-              <Badge color="teal" size="sm" variant="filled">
-                Cible : Ville de Goma
-              </Badge>
+            <Tooltip label="Zoom avant" position="left" withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                radius={0}
+                onClick={() => mapRef.current?.zoomIn()}
+              >
+                <IconPlus size={18} />
+              </ActionIcon>
+            </Tooltip>
 
-              {/* Sélecteur épuré : Satellite HD ou Rues Urbaines uniquement */}
-              <SegmentedControl
-                size="xs"
+            <Divider />
+
+            <Tooltip label="Zoom arrière" position="left" withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                radius={0}
+                onClick={() => mapRef.current?.zoomOut()}
+              >
+                <IconMinus size={18} />
+              </ActionIcon>
+            </Tooltip>
+
+            <Divider />
+
+            <Tooltip label="Centrer sur Campus Salomon ULPGL (Siège Flotte 061)" position="left" withArrow>
+              <ActionIcon
+                variant="subtle"
                 color="teal"
-                value={mapStyleType}
-                onChange={(val: any) => handleStyleChange(val)}
-                data={[
-                  { label: '🛰️ Vue Satellite HD', value: 'satellite' },
-                  { label: '🗺️ Rues Urbaines', value: 'streets' },
-                ]}
-                styles={{
-                  root: {
-                    backgroundColor: '#e6fcf5',
-                    border: '1.5px solid #20c997',
-                  },
-                  indicator: {
-                    backgroundColor: '#0ca678',
-                    boxShadow: '0 2px 8px rgba(12, 166, 120, 0.45)',
-                  },
-                  label: {
-                    fontWeight: 700,
-                    fontSize: 11,
-                  },
-                }}
-              />
+                size={36}
+                radius={0}
+                onClick={handleZoomBatimentsHD}
+              >
+                <IconBuildingWarehouse size={18} />
+              </ActionIcon>
+            </Tooltip>
 
-              <Tooltip label="Grossissement HD direct au niveau des rues, habitations et toitures">
-                <Button
-                  size="xs"
-                  variant="subtle"
-                  color="blue"
-                  leftSection={<IconZoomIn size={14} />}
-                  onClick={handleZoomBatimentsHD}
-                >
-                  Zoom Toits HD
-                </Button>
-              </Tooltip>
+            <Divider />
 
-              <Tooltip label="Recentrer la vue sur l'ensemble de la ville de Goma">
-                <Button
-                  size="xs"
-                  variant="subtle"
-                  color="teal"
-                  leftSection={<IconFocusCentered size={14} />}
-                  onClick={handleRecadrerGoma}
-                >
-                  Vue Globale
-                </Button>
-              </Tooltip>
+            <Tooltip label="Recadrer sur toute la Ville de Goma" position="left" withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="blue"
+                size={36}
+                radius={0}
+                onClick={handleRecadrerGoma}
+              >
+                <IconFocusCentered size={18} />
+              </ActionIcon>
+            </Tooltip>
 
-              <Tooltip label="Configurer le jeton d'accès Mapbox">
-                <ActionIcon
-                  size="input-xs"
-                  variant="light"
-                  color="teal"
-                  onClick={() => setTokenModalOpen(true)}
-                >
-                  <IconKey size={14} />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
+            <Divider />
+
+            <Tooltip label="Configurer jeton Mapbox" position="left" withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                radius={0}
+                onClick={() => setTokenModalOpen(true)}
+              >
+                <IconKey size={16} />
+              </ActionIcon>
+            </Tooltip>
           </Paper>
 
           <Map
@@ -404,8 +465,6 @@ const MapContainer: React.FC = () => {
             maxTileCacheSize={350} // Cache GPU ultra-élargi pour fluidité 60fps et 0ms latence
             crossSourceCollisions={false}
           >
-            <NavigationControl position="top-right" showCompass={false} />
-
             {/* Calque de délimitation de la zone de collecte de Goma */}
             <Source id="goma-boundary-source" type="geojson" data={GOMA_ZONE_GEOJSON}>
               {/* Remplissage discret */}

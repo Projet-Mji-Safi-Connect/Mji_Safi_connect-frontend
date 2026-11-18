@@ -21,6 +21,7 @@ import {
   MultiSelect,
   Avatar,
   Collapse,
+  Tooltip,
 } from '@mantine/core';
 import {
   IconTruck,
@@ -44,6 +45,7 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconUserX,
+  IconX,
 } from '@tabler/icons-react';
 import { useAppStore } from '../../store/useAppStore';
 import { securiteApi } from '../../api/client';
@@ -54,7 +56,11 @@ import { ModalDetailChauffeur } from '../modals/ModalDetailChauffeur';
 import { ModalDebriefingTournee } from '../modals/ModalDebriefingTournee';
 import { getPaletteChauffeur } from '../../utils/colors';
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  onClose?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const {
     poubelles,
     poubellesACollecter,
@@ -74,6 +80,8 @@ export const Sidebar: React.FC = () => {
     clearActionMessage,
     filtreEtat,
     setFiltreEtat,
+    sidebarTab,
+    setSidebarTab,
     fetchPoubelles,
     assignerTournee,
     desaffecterTournee,
@@ -199,16 +207,19 @@ export const Sidebar: React.FC = () => {
 
   return (
     <Paper
-      shadow="sm"
+      shadow="xl"
       p="sm"
       style={{
-        width: 380,
-        height: 'calc(100vh - 60px)',
+        width: 392,
+        height: 'calc(100vh - 84px)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        backgroundColor: '#ffffff',
-        borderRight: '1px solid #e9ecef',
+        backgroundColor: 'rgba(255, 255, 255, 0.98)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
+        borderRadius: 16,
+        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.05)',
       }}
     >
       {/* Message flash d'action avec auto-disparition à 7 secondes */}
@@ -247,44 +258,53 @@ export const Sidebar: React.FC = () => {
         </Box>
       )}
 
-      <Tabs defaultValue="tournee" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        <Tabs.List grow mb="xs">
-          <Tabs.Tab value="tournee" leftSection={<IconTruck size={15} />}>
-            Tournée
-          </Tabs.Tab>
-          <Tabs.Tab
-            value="bacs"
-            leftSection={<IconTrash size={15} />}
-            rightSection={
-              nbBacsCritiques > 0 ? (
-                <Badge size="xs" color="red" circle>
-                  {nbBacsCritiques}
-                </Badge>
-              ) : undefined
-            }
-          >
-            Bacs
-          </Tabs.Tab>
-          <Tabs.Tab value="historique" leftSection={<IconHistory size={15} />}>
-            Historique
-          </Tabs.Tab>
-          <Tabs.Tab value="equipe" leftSection={<IconUsers size={15} />}>
-            Chauffeurs
-          </Tabs.Tab>
-          <Tabs.Tab
-            value="alertes"
-            leftSection={<IconAlertTriangle size={15} />}
-            rightSection={
-              alertes.filter((a) => a.statut === 'ACTIVE').length > 0 ? (
-                <Badge size="xs" color="red" circle>
-                  {alertes.filter((a) => a.statut === 'ACTIVE').length}
-                </Badge>
-              ) : undefined
-            }
-          >
-            Alertes
-          </Tabs.Tab>
-        </Tabs.List>
+      <Tabs value={sidebarTab} onChange={(val) => setSidebarTab((val as any) || 'tournee')} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Group justify="space-between" mb="xs" wrap="nowrap" align="center">
+          <Tabs.List grow style={{ flex: 1, minWidth: 0 }}>
+            <Tabs.Tab value="tournee" leftSection={<IconTruck size={15} />}>
+              Tournée
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="bacs"
+              leftSection={<IconTrash size={15} />}
+              rightSection={
+                nbBacsCritiques > 0 ? (
+                  <Badge size="xs" color="red" circle>
+                    {nbBacsCritiques}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              Bacs
+            </Tabs.Tab>
+            <Tabs.Tab value="historique" leftSection={<IconHistory size={15} />}>
+              Historique
+            </Tabs.Tab>
+            <Tabs.Tab value="equipe" leftSection={<IconUsers size={15} />}>
+              Chauffeurs
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="alertes"
+              leftSection={<IconAlertTriangle size={15} />}
+              rightSection={
+                alertes.filter((a) => a.statut === 'ACTIVE').length > 0 ? (
+                  <Badge size="xs" color="red" circle>
+                    {alertes.filter((a) => a.statut === 'ACTIVE').length}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              Alertes
+            </Tabs.Tab>
+          </Tabs.List>
+          {onClose && (
+            <Tooltip label="Masquer le panneau latéral (Carte plein écran)" withArrow>
+              <ActionIcon variant="subtle" color="gray" size="sm" onClick={onClose} ml={2}>
+                <IconX size={16} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </Group>
 
         {/* ========================================================================= */}
         {/* ONGLET 1 : TOURNÉE & OPTIMISATION MULTI-CHAUFFEURS (VRP)                  */}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, Suspense, lazy } from 'react';
-import { AppShell, Center, Loader, Text } from '@mantine/core';
+import { Box, Center, Loader, Text } from '@mantine/core';
 import { useAuthStore } from './store/useAuthStore';
 import { useAppStore } from './store/useAppStore';
 import { Header } from './components/layout/Header';
@@ -91,31 +91,33 @@ const AdminDashboard: React.FC = () => {
   }
 
   return (
-    <AppShell
-      header={{ height: 60 }}
-      navbar={{
-        width: 380,
-        breakpoint: 'sm',
-        collapsed: { desktop: !sidebarOpen, mobile: !sidebarOpen },
-      }}
-      padding={0}
-    >
-      <AppShell.Header>
-        <Header
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={handleToggleSidebar}
-          onOpenAjoutPoubelle={() => setModalPoubelleOpen(true)}
-          onOpenAjoutChauffeur={() => setModalChauffeurOpen(true)}
-        />
-      </AppShell.Header>
+    <Box style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
+      {/* 1. Carte en Plein Écran Total (0 à 100vw, 0 à 100vh) */}
+      <MapContainer />
 
-      <AppShell.Navbar p={0} style={{ zIndex: 100, transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)' }}>
-        <Sidebar />
-      </AppShell.Navbar>
+      {/* 2. Barre Flottante Supérieure Google Maps (Recherche 3 barres, Pilules de Filtres, Profil Déconnexion) */}
+      <Header
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={handleToggleSidebar}
+        onOpenAjoutPoubelle={() => setModalPoubelleOpen(true)}
+        onOpenAjoutChauffeur={() => setModalChauffeurOpen(true)}
+      />
 
-      <AppShell.Main style={{ height: 'calc(100vh - 60px)', position: 'relative' }}>
-        <MapContainer />
-      </AppShell.Main>
+      {/* 3. Panneau Latéral Flottant Google Maps (Tournées, Bacs, Chauffeurs, Alertes, Historique) */}
+      <Box
+        style={{
+          position: 'absolute',
+          top: 68,
+          left: 16,
+          zIndex: 90,
+          pointerEvents: sidebarOpen ? 'all' : 'none',
+          opacity: sidebarOpen ? 1 : 0,
+          transform: sidebarOpen ? 'translateX(0)' : 'translateX(-430px)',
+          transition: 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease',
+        }}
+      >
+        <Sidebar onClose={handleToggleSidebar} />
+      </Box>
 
       {/* Modales opérationnelles chargées à la demande (zéro impact sur le TTI) */}
       <Suspense fallback={null}>
@@ -132,7 +134,7 @@ const AdminDashboard: React.FC = () => {
           />
         )}
       </Suspense>
-    </AppShell>
+    </Box>
   );
 };
 

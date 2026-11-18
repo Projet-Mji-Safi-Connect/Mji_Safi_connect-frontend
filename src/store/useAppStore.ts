@@ -30,6 +30,12 @@ interface AppState {
   filtreEtat: 'tous' | 'a_collecter';
   coordonneesEntreprise: { latitude: number; longitude: number; nom: string } | null;
 
+  // États pour l'expérience et le design Google Maps
+  sidebarTab: 'tournee' | 'bacs' | 'historique' | 'equipe' | 'alertes';
+  searchQuery: string;
+  mapStyleType: 'satellite' | 'streets';
+  mapFlyToTarget: { latitude: number; longitude: number; zoom?: number } | null;
+
   isLoadingPoubelles: boolean;
   isLoadingTournee: boolean;
   isLoadingChauffeurs: boolean;
@@ -52,6 +58,11 @@ interface AppState {
   modifierChauffeur: (id: string, payload: UtilisateurUpdate) => Promise<boolean>;
   supprimerChauffeur: (id: string) => Promise<boolean>;
   simulerMesure: (payload: MesureCreate) => Promise<boolean>;
+
+  setSidebarTab: (tab: 'tournee' | 'bacs' | 'historique' | 'equipe' | 'alertes') => void;
+  setSearchQuery: (query: string) => void;
+  setMapStyleType: (style: 'satellite' | 'streets') => void;
+  setMapFlyToTarget: (target: { latitude: number; longitude: number; zoom?: number } | null) => void;
 
   setSelectedPoubelle: (poubelle: Poubelle | null) => void;
   setSelectedChauffeur: (chauffeur: Utilisateur | null) => void;
@@ -78,6 +89,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     longitude: 29.18286,
     nom: 'Campus Salomon (ULPGL) — Faculté des Sciences et Technologies Appliquées (061, Goma)',
   },
+
+  sidebarTab: 'tournee',
+  searchQuery: '',
+  mapStyleType: 'satellite',
+  mapFlyToTarget: null,
+
+  setSidebarTab: (tab) => set({ sidebarTab: tab }),
+  setSearchQuery: (query) => set({ searchQuery: query }),
+  setMapStyleType: (style) => set({ mapStyleType: style }),
+  setMapFlyToTarget: (target) => set({ mapFlyToTarget: target }),
 
   isLoadingPoubelles: false,
   isLoadingTournee: false,
