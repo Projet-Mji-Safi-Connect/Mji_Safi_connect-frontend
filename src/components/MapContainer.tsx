@@ -46,9 +46,10 @@ const DEPOT_COORDS = {
 };
 
 // ---------------------------------------------------------------------------
-// STYLE SATELLITE ULTRA-HD RETINA (TOITS & PARCELLES SUR-ÉCHANTILLONNÉS)
-// Tuiles 512x512 haute densité (&scale=2) dans une grille 256px avec
-// correction colorimétrique : ombres débouchées, piqué rehaussé, clarté maximale.
+// STYLE SATELLITE ULTRA-HD CRISTALLIN (ESRI / MAXAR WORLD IMAGERY)
+// Orthomosaïque Maxar WorldView-3 / GeoEye homogène sur 100% de la ville de Goma
+// Résolution submétrique naturelle : toitures, ruelles et parcelles ultra-nettes,
+// aucune coupure de bande satellite (zéro ligne de démarcation), rendu fluide.
 // ---------------------------------------------------------------------------
 const SATELLITE_HD_HYBRID_STYLE: any = {
   version: 8,
@@ -57,14 +58,12 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
     'satellite-hybrid-source': {
       type: 'raster',
       tiles: [
-        'https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
-        'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
-        'https://mt2.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
-        'https://mt3.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 22,
-      attribution: '© Google, Maxar',
+      maxzoom: 20,
+      attribution: '© Esri, Maxar, Earthstar Geographics',
     },
   },
   layers: [
@@ -77,10 +76,10 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
       paint: {
         'raster-opacity': 1.0,
         'raster-resampling': 'linear',
-        'raster-contrast': 0.20,        // Découpe chirurgicale des arêtes de toitures et des parcelles
-        'raster-saturation': 0.25,      // Couleurs riches et vivantes
-        'raster-brightness-min': 0.10,  // Débouche les ombres sombres et les sols basaltiques pour une clarté lumineuse
-        'raster-brightness-max': 1.0,   // Éclat maximal des surfaces éclairées
+        'raster-contrast': 0.12,        // Découpe nette des arêtes sans brûler les blancs
+        'raster-saturation': 0.18,      // Couleurs équilibrées et naturelles sur tout Goma
+        'raster-brightness-min': 0.05,  // Rehausse la clarté des sols volcaniques et des ruelles
+        'raster-brightness-max': 1.0,   // Éclat optimal des surfaces
         'raster-fade-duration': 0,      // Affichage immédiat et net sans flou
       },
     },
@@ -150,7 +149,7 @@ const MapContainer: React.FC = () => {
     ];
     tileCoords.forEach(({ z, x, y }) => {
       const img = new Image();
-      img.src = `https://mt${(x + y) % 4}.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}&scale=2&hl=fr`;
+      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
     });
   }, []);
 
@@ -450,7 +449,6 @@ const MapContainer: React.FC = () => {
             style={{
               width: '100%',
               height: '100%',
-              filter: mapStyleType === 'satellite' ? 'contrast(1.08) brightness(1.06) saturate(1.10)' : 'none',
             }}
             mapStyle={MAP_STYLES[mapStyleType]}
             mapboxAccessToken={customToken}
