@@ -46,14 +46,16 @@ const DEPOT_COORDS = {
 };
 
 // ---------------------------------------------------------------------------
-// STYLE SATELLITE ULTRA-HD CRISTALLIN (ESRI / MAXAR WORLD IMAGERY)
-// Orthomosaïque Maxar WorldView-3 / GeoEye homogène sur 100% de la ville de Goma
-// Résolution submétrique naturelle : toitures, ruelles et parcelles ultra-nettes,
-// aucune coupure de bande satellite (zéro ligne de démarcation), rendu fluide.
+// STYLE SATELLITE ULTRA-HD HYBRIDE CRISTALLIN (MAXAR / ESRI + TOPONYMIE HD)
+// - Couche 1 (Fond) : Orthomosaïque Maxar WorldView-3 / GeoEye 100% homogène,
+//   zéro coupure de bande, netteté submétrique (toits, parcelles, ruelles).
+//   Verrouillée à maxzoom: 18 pour sur-échantillonner jusqu'à zoom 22 sans carré gris.
+// - Couche 2 (Incrustation) : Rues, Avenues, Ruelles, Quartiers et Repères
+//   en haute résolution retina transparente (Google HD lyrs=h, zéro dollars).
 // ---------------------------------------------------------------------------
 const SATELLITE_HD_HYBRID_STYLE: any = {
   version: 8,
-  name: 'Satellite Ultra-HD Toits et Parcelles',
+  name: 'Satellite Ultra-HD Hybride Toits, Rues & Quartiers',
   sources: {
     'satellite-hybrid-source': {
       type: 'raster',
@@ -62,8 +64,20 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
         'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 20,
+      maxzoom: 18, // Stoppe les requêtes à 18 : Mapbox sur-échantillonne jusqu'à 22 sans aucun carré gris
       attribution: '© Esri, Maxar, Earthstar Geographics',
+    },
+    'roads-and-labels-source': {
+      type: 'raster',
+      tiles: [
+        'https://mt0.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt1.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt2.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&scale=2&hl=fr',
+        'https://mt3.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&scale=2&hl=fr',
+      ],
+      tileSize: 256,
+      maxzoom: 22,
+      attribution: '© Google (Avenues, Rues, Quartiers & Repères)',
     },
   },
   layers: [
@@ -81,6 +95,18 @@ const SATELLITE_HD_HYBRID_STYLE: any = {
         'raster-brightness-min': 0.05,  // Rehausse la clarté des sols volcaniques et des ruelles
         'raster-brightness-max': 1.0,   // Éclat optimal des surfaces
         'raster-fade-duration': 0,      // Affichage immédiat et net sans flou
+      },
+    },
+    {
+      id: 'roads-and-labels-layer',
+      type: 'raster',
+      source: 'roads-and-labels-source',
+      minzoom: 12,
+      maxzoom: 22,
+      paint: {
+        'raster-opacity': 0.95,         // Rues, avenues et toponymes ultra-lisibles en superposition
+        'raster-resampling': 'linear',
+        'raster-fade-duration': 0,
       },
     },
   ],
@@ -137,7 +163,7 @@ const MapContainer: React.FC = () => {
     };
   }, []);
 
-  // Pré-chargement des tuiles satellites clés de Goma pour ouverture instantanée 0 ms
+  // Pré-chargement des tuiles satellites et toponymiques de Goma pour ouverture instantanée 0 ms
   useEffect(() => {
     const tileCoords = [
       { z: 13, x: 4760, y: 4172 },
@@ -148,8 +174,10 @@ const MapContainer: React.FC = () => {
       { z: 15, x: 19045, y: 16689 },
     ];
     tileCoords.forEach(({ z, x, y }) => {
-      const img = new Image();
-      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+      const imgSat = new Image();
+      imgSat.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+      const imgLabels = new Image();
+      imgLabels.src = `https://mt${(x + y) % 4}.google.com/vt/lyrs=h&x=${x}&y=${y}&z=${z}&scale=2&hl=fr`;
     });
   }, []);
 
