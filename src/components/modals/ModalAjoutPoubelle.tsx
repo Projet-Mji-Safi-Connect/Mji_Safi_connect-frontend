@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   TextInput,
@@ -9,7 +9,9 @@ import {
   SimpleGrid,
   Divider,
   Text,
+  Badge,
 } from '@mantine/core';
+import { IconCrosshair, IconMapPin } from '@tabler/icons-react';
 import { useAppStore } from '../../store/useAppStore';
 import {
   validateBinId,
@@ -27,15 +29,50 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
   opened,
   onClose,
 }) => {
-  const { creerPoubelle } = useAppStore();
+  const {
+    creerPoubelle,
+    modeViseeParcelle,
+    setModeViseeParcelle,
+    coordonneesVisees,
+    setCoordonneesVisees,
+  } = useAppStore();
   const [loading, setLoading] = useState(false);
 
   const [binId, setBinId] = useState('');
   const [localisation, setLocalisation] = useState('');
-  const [latitude, setLatitude] = useState<number | string>(-1.68);
-  const [longitude, setLongitude] = useState<number | string>(29.22);
+  const [nomMenage, setNomMenage] = useState('');
+  const [telephoneReferent, setTelephoneReferent] = useState('');
+  const [lienMaps, setLienMaps] = useState('');
+  const [latitude, setLatitude] = useState<number | string>(-1.65854);
+  const [longitude, setLongitude] = useState<number | string>(29.18286);
   const [hauteur, setHauteur] = useState<number | string>(1000);
   const [seuilAlerte, setSeuilAlerte] = useState<number | string>(80);
+
+  useEffect(() => {
+    if (coordonneesVisees) {
+      setLatitude(coordonneesVisees.latitude);
+      setLongitude(coordonneesVisees.longitude);
+      setErrors((prev) => ({
+        ...prev,
+        gps: validateGps(coordonneesVisees.latitude, coordonneesVisees.longitude),
+      }));
+      setCoordonneesVisees(null);
+    }
+  }, [coordonneesVisees, setCoordonneesVisees]);
+
+  const extraireLienMaps = (valeur: string) => {
+    setLienMaps(valeur);
+    const match = valeur.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    if (match) {
+      const lat = parseFloat(match[1]);
+      const lon = parseFloat(match[2]);
+      if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+        setLatitude(Number(lat.toFixed(6)));
+        setLongitude(Number(lon.toFixed(6)));
+        setErrors((prev) => ({ ...prev, gps: validateGps(lat, lon) }));
+      }
+    }
+  };
 
   const [noeudId, setNoeudId] = useState('');
   const [adresseMac, setAdresseMac] = useState('');
@@ -82,6 +119,8 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
       await creerPoubelle({
         bin_id: binId.trim().toUpperCase(),
         localisation: localisation.trim() || undefined,
+        nom_menage: nomMenage.trim() || undefined,
+        telephone_referent: telephoneReferent.trim() || undefined,
         latitude: Number(latitude),
         longitude: Number(longitude),
         hauteur: Number(hauteur),
@@ -94,6 +133,9 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
       });
       setBinId('');
       setLocalisation('');
+      setNomMenage('');
+      setTelephoneReferent('');
+      setLienMaps('');
       setNoeudId('');
       setAdresseMac('');
       setErrors({});
@@ -108,9 +150,16 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
 
   return (
     <Modal
-      opened={opened}
+      opened={opened && !modeViseeParcelle}
       onClose={handleClose}
-      title={<Text fw={700}>Ajouter une Poubelle Connectée</Text>}
+      title={
+        <Group gap="xs">
+          <Text fw={700}>Ajouter une Poubelle Connectée</Text>
+          <Badge size="xs" color="cyan" variant="light">
+            Phase 1 : Pré-localisation
+          </Badge>
+        </Group>
+      }
       size="md"
     >
       <form onSubmit={handleSubmit}>
@@ -149,11 +198,46 @@ export const ModalAjoutPoubelle: React.FC<ModalAjoutPoubelleProps> = ({
             />
           </SimpleGrid>
 
+          <SimpleGrid cols={2}>
+            <TextInput
+              label="Client / Ménage (Optionnel)"
+              placeholder="ex: Famille Kambale"
+              value={nomMenage}
+              onChange={(e) => setNomMenage(e.currentTarget.value)}
+            />
+            <TextInput
+              label="Téléphone Client (Optionnel)"
+              placeholder="ex: +243998556899"
+              value={telephoneReferent}
+              onChange={(e) => setTelephoneReferent(e.currentTarget.value)}
+            />
+          </SimpleGrid>
+
           <TextInput
             label="Localisation / Quartier"
-            placeholder="ex: Quartier Katindo, Avenue de la Paix"
+            placeholder="ex: Quartier Kyeshero, Avenue ULPGL"
             value={localisation}
             onChange={(e) => setLocalisation(e.currentTarget.value)}
+          />
+
+          <Button
+            type="button"
+            variant="light"
+            color="cyan"
+            leftSection={<IconCrosshair size={16} />}
+            onClick={() => setModeViseeParcelle(true)}
+            fullWidth
+          >
+            Pointer la parcelle sur la carte Satellite HD
+          </Button>
+
+          <TextInput
+            size="xs"
+            leftSection={<IconMapPin size={14} />}
+            label="Ou coller un lien WhatsApp / Google Maps (Optionnel)"
+            placeholder="ex: https://maps.google.com/?q=-1.65854,29.18286"
+            value={lienMaps}
+            onChange={(e) => extraireLienMaps(e.currentTarget.value)}
           />
 
           <SimpleGrid cols={2}>

@@ -131,6 +131,9 @@ const MapContainer: React.FC = () => {
     setMapStyleType,
     mapFlyToTarget,
     setMapFlyToTarget,
+    modeViseeParcelle,
+    setModeViseeParcelle,
+    setCoordonneesVisees,
   } = useAppStore();
   const [showDepotPopup, setShowDepotPopup] = useState(false);
 
@@ -471,9 +474,55 @@ const MapContainer: React.FC = () => {
             </Tooltip>
           </Paper>
 
+          {modeViseeParcelle && (
+            <Paper
+              shadow="lg"
+              radius="xl"
+              px="lg"
+              py="xs"
+              withBorder
+              style={{
+                position: 'absolute',
+                top: 76,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 50,
+                backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                borderColor: '#38bdf8',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Text size="sm" fw={700} c="cyan.3">
+                Mode Visée Parcelle HD : Zoomez sur le toit du client et cliquez directement sur sa parcelle
+              </Text>
+              <Button
+                size="xs"
+                color="red"
+                variant="light"
+                radius="xl"
+                onClick={() => setModeViseeParcelle(false)}
+              >
+                Annuler
+              </Button>
+            </Paper>
+          )}
+
           <Map
             ref={mapRef}
             initialViewState={initialViewState}
+            cursor={modeViseeParcelle ? 'crosshair' : 'grab'}
+            onClick={(e) => {
+              if (modeViseeParcelle) {
+                setCoordonneesVisees({
+                  latitude: Number(e.lngLat.lat.toFixed(6)),
+                  longitude: Number(e.lngLat.lng.toFixed(6)),
+                });
+                setModeViseeParcelle(false);
+              }
+            }}
             style={{
               width: '100%',
               height: '100%',

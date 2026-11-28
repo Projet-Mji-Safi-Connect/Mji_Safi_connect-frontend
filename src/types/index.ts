@@ -83,6 +83,13 @@ export interface Poubelle {
   batterie_pct?: number | null;
   plaque_data_url?: string | null;
   date_installation: string;
+  statut_geo?: 'PRE_LOCALISEE' | 'CALIBREE_TERRAIN' | 'LITIGE_POSITION' | string;
+  precision_gps_m?: number | null;
+  lat_prelocalisation?: number | null;
+  lon_prelocalisation?: number | null;
+  lat_arret_camion?: number | null;
+  lon_arret_camion?: number | null;
+  date_calibration?: string | null;
   noeud?: NoeudIoT | null;
 }
 
@@ -107,11 +114,14 @@ export interface AlerteSecuriteItem {
 
 export interface PoubelleCreate {
   bin_id: string;
+  code_plaque?: string;
   localisation?: string;
   latitude: number;
   longitude: number;
   hauteur: number;
   seuil_alerte?: number;
+  nom_menage?: string;
+  telephone_referent?: string;
   noeud: {
     identifiant: string;
     adresse_mac?: string;

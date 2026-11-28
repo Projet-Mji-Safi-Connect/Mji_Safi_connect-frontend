@@ -35,6 +35,8 @@ interface AppState {
   searchQuery: string;
   mapStyleType: 'satellite' | 'streets';
   mapFlyToTarget: { latitude: number; longitude: number; zoom?: number } | null;
+  modeViseeParcelle: boolean;
+  coordonneesVisees: { latitude: number; longitude: number } | null;
 
   isLoadingPoubelles: boolean;
   isLoadingTournee: boolean;
@@ -63,6 +65,8 @@ interface AppState {
   setSearchQuery: (query: string) => void;
   setMapStyleType: (style: 'satellite' | 'streets') => void;
   setMapFlyToTarget: (target: { latitude: number; longitude: number; zoom?: number } | null) => void;
+  setModeViseeParcelle: (actif: boolean) => void;
+  setCoordonneesVisees: (coords: { latitude: number; longitude: number } | null) => void;
 
   setSelectedPoubelle: (poubelle: Poubelle | null) => void;
   setSelectedChauffeur: (chauffeur: Utilisateur | null) => void;
@@ -94,11 +98,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   searchQuery: '',
   mapStyleType: 'satellite',
   mapFlyToTarget: null,
+  modeViseeParcelle: false,
+  coordonneesVisees: null,
 
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   setSearchQuery: (query) => set({ searchQuery: query }),
   setMapStyleType: (style) => set({ mapStyleType: style }),
   setMapFlyToTarget: (target) => set({ mapFlyToTarget: target }),
+  setModeViseeParcelle: (actif) => set({ modeViseeParcelle: actif }),
+  setCoordonneesVisees: (coords) => set({ coordonneesVisees: coords }),
 
   isLoadingPoubelles: false,
   isLoadingTournee: false,
