@@ -35,6 +35,8 @@ const RouteLayer: React.FC<RouteLayerProps> = ({ geojson }) => {
 
     tourneesAAfficher.forEach((t, idx) => {
       if (!t.points || t.points.length === 0) return;
+      // Si aucun chauffeur n'est affecté à cette tournée (désaffectée), désactiver son tracé sur la carte
+      if (!t.chauffeur && !t.chauffeur_id) return;
 
       const palette = getPaletteChauffeur(idx);
       const coordinates: [number, number][] = [];

@@ -624,42 +624,49 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
 
                           {/* Contrôle d'affectation / désaffectation du secteur */}
                           <Box mb={6} p={4} bg="gray.0" style={{ borderRadius: 6 }}>
-                            {t.statut !== 'planifiee' ? (
+                            {t.statut === 'terminee' ? (
                               <Text size="11px" c="dimmed">
-                                🔒 {t.statut === 'terminee' ? 'Mission Clôturée' : 'Mission En Cours'}
+                                🔒 Mission Clôturée
                               </Text>
                             ) : (
-                              <Group gap={6} align="center">
-                                <Box style={{ flex: 1 }}>
-                                  <Select
-                                    size="xs"
-                                    placeholder="Choisir un chauffeur..."
-                                    data={chauffeursOptions}
-                                    value={t.chauffeur?.id || null}
-                                    onChange={async (newId) => {
-                                      if (newId) {
-                                        await assignerTournee(t.id, newId);
-                                      } else {
+                              <Stack gap={4}>
+                                <Group gap={6} align="center">
+                                  <Box style={{ flex: 1 }}>
+                                    <Select
+                                      size="xs"
+                                      placeholder="Affecter un chauffeur pour tracer..."
+                                      data={chauffeursOptions}
+                                      value={t.chauffeur?.id || null}
+                                      onChange={async (newId) => {
+                                        if (newId) {
+                                          await assignerTournee(t.id, newId);
+                                        } else {
+                                          await desaffecterTournee(t.id);
+                                        }
+                                      }}
+                                      clearable
+                                    />
+                                  </Box>
+                                  {t.chauffeur && (
+                                    <ActionIcon
+                                      color="red"
+                                      variant="light"
+                                      size="sm"
+                                      title="Désaffecter ce chauffeur (désactive le tracé)"
+                                      onClick={async () => {
                                         await desaffecterTournee(t.id);
-                                      }
-                                    }}
-                                    clearable
-                                  />
-                                </Box>
-                                {t.chauffeur && (
-                                  <ActionIcon
-                                    color="red"
-                                    variant="light"
-                                    size="sm"
-                                    title="Désaffecter ce chauffeur"
-                                    onClick={async () => {
-                                      await desaffecterTournee(t.id);
-                                    }}
-                                  >
-                                    <IconUserX size={14} />
-                                  </ActionIcon>
+                                      }}
+                                    >
+                                      <IconUserX size={14} />
+                                    </ActionIcon>
+                                  )}
+                                </Group>
+                                {!t.chauffeur && (
+                                  <Text size="10px" c="orange.7" fw={600}>
+                                    Tracé désactivé — Sélectionnez un chauffeur pour activer sur la carte
+                                  </Text>
                                 )}
-                              </Group>
+                              </Stack>
                             )}
                           </Box>
 
@@ -778,7 +785,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                     <Text size="xs" fw={600} c="dimmed" mb={4}>
                       Chauffeur affecté à la tournée :
                     </Text>
-                    {tourneeActive.statut === 'terminee' || tourneeActive.statut === 'en_cours' ? (
+                    {tourneeActive.statut === 'terminee' ? (
                       <Paper withBorder p="xs" bg="gray.1" radius="sm">
                         <Group justify="space-between">
                           <Group gap="xs">
@@ -787,47 +794,50 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                               {tourneeActive.chauffeur?.nom || 'Non assigné'}
                             </Text>
                           </Group>
-                          <Badge
-                            size="xs"
-                            color={tourneeActive.statut === 'terminee' ? 'teal' : 'orange'}
-                            variant="light"
-                          >
-                            {tourneeActive.statut === 'terminee' ? 'Mission Clôturée' : 'En Cours Terrain'}
+                          <Badge size="xs" color="teal" variant="light">
+                            Mission Clôturée
                           </Badge>
                         </Group>
                       </Paper>
                     ) : (
-                      <Group gap="xs" align="center">
-                        <Box style={{ flex: 1 }}>
-                          <Select
-                            size="xs"
-                            placeholder="Assigner un chauffeur"
-                            data={chauffeursOptions}
-                            value={tourneeActive.chauffeur?.id || null}
-                            onChange={async (newChauffeurId) => {
-                              if (newChauffeurId) {
-                                await assignerTournee(tourneeActive.id, newChauffeurId);
-                              } else {
+                      <Stack gap={4}>
+                        <Group gap="xs" align="center">
+                          <Box style={{ flex: 1 }}>
+                            <Select
+                              size="xs"
+                              placeholder="Assigner un chauffeur pour tracer..."
+                              data={chauffeursOptions}
+                              value={tourneeActive.chauffeur?.id || null}
+                              onChange={async (newChauffeurId) => {
+                                if (newChauffeurId) {
+                                  await assignerTournee(tourneeActive.id, newChauffeurId);
+                                } else {
+                                  await desaffecterTournee(tourneeActive.id);
+                                }
+                              }}
+                              clearable
+                            />
+                          </Box>
+                          {tourneeActive.chauffeur && (
+                            <Button
+                              size="xs"
+                              color="red"
+                              variant="light"
+                              leftSection={<IconUserX size={14} />}
+                              onClick={async () => {
                                 await desaffecterTournee(tourneeActive.id);
-                              }
-                            }}
-                            clearable
-                          />
-                        </Box>
-                        {tourneeActive.chauffeur && (
-                          <Button
-                            size="xs"
-                            color="red"
-                            variant="light"
-                            leftSection={<IconUserX size={14} />}
-                            onClick={async () => {
-                              await desaffecterTournee(tourneeActive.id);
-                            }}
-                          >
-                            Désaffecter
-                          </Button>
+                              }}
+                            >
+                              Désaffecter
+                            </Button>
+                          )}
+                        </Group>
+                        {!tourneeActive.chauffeur && (
+                          <Text size="11px" c="orange.7" fw={600}>
+                            Tracé désactivé — Affectez un chauffeur pour afficher l&apos;itinéraire sur la carte
+                          </Text>
                         )}
-                      </Group>
+                      </Stack>
                     )}
                   </Box>
 
