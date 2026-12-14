@@ -87,6 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     desaffecterTournee,
     desaffecterFlotte,
     desaffecterChauffeurTotal,
+    reinitialiserTournees,
   } = useAppStore();
 
   const [modeRoutage, setModeRoutage] = useState<'auto' | 'road' | 'haversine'>('auto');
@@ -485,6 +486,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                       ? `Générer les ${selectedMultiChauffeurIds.length} Tournées Multi-Chauffeurs VRP`
                       : 'Optimiser la Tournée (1 Camion)'}
                   </Button>
+
+                  {(tourneeActive || tourneesMultiActives.length > 0 || tournees.length > 0) && (
+                    <Button
+                      onClick={async () => {
+                        await reinitialiserTournees();
+                      }}
+                      loading={isLoadingTournee}
+                      fullWidth
+                      color="red"
+                      variant="light"
+                      size="xs"
+                      leftSection={<IconRefresh size={14} />}
+                    >
+                      Réinitialiser les tournées (Nettoyage TSP / VRP)
+                    </Button>
+                  )}
                 </Stack>
               </Card>
 

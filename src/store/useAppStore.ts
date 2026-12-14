@@ -55,6 +55,7 @@ interface AppState {
   desaffecterFlotte: (tourneeIds?: string[]) => Promise<boolean>;
   desaffecterChauffeurTotal: (chauffeurId: string) => Promise<boolean>;
   affecterFlotte: (affectations: { tournee_id: string; chauffeur_id: string }[]) => Promise<boolean>;
+  reinitialiserTournees: () => Promise<boolean>;
   creerPoubelle: (payload: PoubelleCreate) => Promise<boolean>;
   creerChauffeur: (payload: UtilisateurCreate) => Promise<boolean>;
   modifierChauffeur: (id: string, payload: UtilisateurUpdate) => Promise<boolean>;
@@ -410,6 +411,32 @@ export const useAppStore = create<AppState>((set, get) => ({
       return true;
     } catch (err: any) {
       const msg = err.response?.data?.detail || "Erreur lors de l'affectation par lot";
+      set({
+        isLoadingTournee: false,
+        actionMessage: { type: 'error', text: msg },
+      });
+      return false;
+    }
+  },
+
+  reinitialiserTournees: async () => {
+    set({ isLoadingTournee: true, actionMessage: null });
+    try {
+      const res = await tourneesApi.reinitialiser();
+      set({
+        tournees: [],
+        tourneeActive: null,
+        tourneesMultiActives: [],
+        vueTourneeSelectionnee: 'toutes',
+        isLoadingTournee: false,
+        actionMessage: {
+          type: 'success',
+          text: res.message || 'Tournées réinitialisées avec succès.',
+        },
+      });
+      return true;
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Erreur lors de la réinitialisation des tournées';
       set({
         isLoadingTournee: false,
         actionMessage: { type: 'error', text: msg },

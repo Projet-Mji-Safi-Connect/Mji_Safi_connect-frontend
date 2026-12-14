@@ -123,6 +123,12 @@ export const tourneesApi = {
     const res = await apiClient.post<Tournee[]>('/tournees/affecter-lot', { affectations });
     return res.data;
   },
+  reinitialiser: async (): Promise<{ nb_tournees_supprimees: number; message: string }> => {
+    const res = await apiClient.delete<{ nb_tournees_supprimees: number; message: string }>(
+      '/tournees/reinitialiser'
+    );
+    return res.data;
+  },
 };
 
 // --- 4. Module Utilisateurs (Chauffeurs / Gestionnaires) ---
